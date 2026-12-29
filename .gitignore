@@ -2,6 +2,7 @@
 models/
 testbeelden/
 build/
+voorbeeld/
 dist/
 __pycache__/
 *.pyc
