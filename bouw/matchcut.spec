@@ -5,7 +5,8 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 root = Path(SPECPATH).parent
 import subprocess
 subprocess.run([sys.executable, str(root / "bouw/licenties.py")], check=True)
-datas = [(str(root / "matchcut/ui"), "matchcut/ui"), (str(root / "bouw/icoon.ico"), "bouw"), (str(root / "build/licenties"), "licenties"), (str(root / "models/birefnet_lite_fp16.onnx"), "models")]
+datas = [(str(root / "matchcut/ui"), "matchcut/ui"), (str(root / "bouw/icoon.ico"), "bouw"), (str(root / "build/licenties"), "licenties"), (str(root / "models/birefnet_lite_fp16.onnx"), "models"),
+         (str(root / "models/clip_vision_int8.onnx"), "models"), (str(root / "matchcut/omschrijvingen.npz"), "matchcut")]
 binaries, hidden = [], ["glcontext"]
 for p in ["playwright", "glfw", "imageio_ffmpeg", "onnxruntime"] + (["SpoutGL"] if sys.platform == "win32" else ["syphon", "OpenGL"]):
     d, b, h = collect_all(p)

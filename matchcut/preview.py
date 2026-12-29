@@ -67,7 +67,7 @@ class Preview:
             for n in self.library.measure(self.looked, lambda: self.stopped):
                 self._recount()
                 self.changed()
-                if n >= 2 and time.monotonic() > end:
+                if n >= 3 and time.monotonic() > end:
                     break
         finally:
             self.measuring = False

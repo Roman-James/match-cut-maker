@@ -5,6 +5,7 @@ The installer contains work by others. After installing, the full licence texts 
 | Component | Used for | Licence |
 | --- | --- | --- |
 | [BiRefNet lite](https://github.com/ZhengPeng7/BiRefNet) ([ONNX version](https://huggingface.co/onnx-community/BiRefNet_lite-ONNX)) | finding the main shape | MIT |
+| [CLIP ViT-B/32](https://github.com/openai/CLIP) ([ONNX version](https://huggingface.co/Xenova/clip-vit-base-patch32)) | recognising screenshots, text and memes | MIT |
 | [FFmpeg](https://ffmpeg.org) | recording video | GPL 3 |
 | [pi-heif](https://github.com/bigcat88/pillow_heif), with [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) | reading HEIC photos | BSD 3, LGPL 3 |
 | [OpenCV](https://github.com/opencv/opencv-python) | image processing | Apache 2.0 |

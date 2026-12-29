@@ -26,12 +26,14 @@
       <form id="webform"><label for="url" style="display:block;margin-bottom:calc(4*var(--u))">Plak een link:</label><input id="url" class="field" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://" style="margin-bottom:calc(10*var(--u))"><button class="btn" id="webgo">Beelden ophalen</button></form>
       <p id="webstate" role="status" style="margin-top:calc(10*var(--u))" hidden></p>
       <p class="grey" style="margin-top:calc(10*var(--u))">Logo's, knoppen en heel kleine plaatjes worden overgeslagen.</p></section>
-    <section><h2>Groepen</h2>
+    <section><h2>Shapes</h2>
       <div class="slide" style="margin:0"><div><label for="limit"><b>Hoe gelijk moet de vorm zijn</b></label><span id="limitL"></span></div><input id="limit" type="range" min="50" max="95"><div class="grey"><span>los</span><span>streng</span></div></div>
       <p id="limitX" class="grey" style="margin-top:calc(6*var(--u))"></p></section>
+    <section><h2>Filters</h2><p style="margin-bottom:calc(4*var(--u))">Laat deze beelden weg:</p><div id="filters"></div>
+      <p class="grey" style="margin-top:calc(6*var(--u))">Er wordt niets van je computer verwijderd.</p></section>
   </div>
   <section class="pickarea"><h2>Kies wat erin mag</h2>
-    <div class="row" style="margin-bottom:calc(14*var(--u))"><button type="button" class="btn" id="all">Alle groepen aan</button><button type="button" class="btn" id="none">Alles uit</button><button type="button" class="btn" id="best">Alleen de grootste groep</button><button type="button" class="btn" id="clear" style="margin-left:auto">Lijst leegmaken</button></div>
+    <div class="row" style="margin-bottom:calc(14*var(--u))"><button type="button" class="btn" id="all">Alle shapes aan</button><button type="button" class="btn" id="none">Alles uit</button><button type="button" class="btn" id="best">Alleen de grootste shape</button><button type="button" class="btn" id="clear" style="margin-left:auto">Lijst leegmaken</button></div>
     <div id="busy" role="status" hidden><span></span><div class="bar"><i></i></div></div>
     <div id="grid"></div>
     <p id="empty" class="empty">Nog geen beelden. Kies links een map of plak een link.</p>

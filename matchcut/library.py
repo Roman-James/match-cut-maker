@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import images, segment, shapes
+from . import images, kinds, segment, shapes
 
 HOME = Path.home() / ".matchcutmaker"
 CACHE = HOME / "cache"
@@ -40,10 +40,11 @@ class Item:
     hash: int = 0
     shape: shapes.Shape | None = None
     outline: list = field(default_factory=list)
+    kind: dict = field(default_factory=dict)   # wat voor beeld het is, zie kinds.py
 
 
 class Library:
-    def __init__(self, model: Path, changed):
+    def __init__(self, model: Path, changed, judge: Path | None = None):
         """`changed(soort)` wordt aangeroepen als er iets te melden is: 'items' of 'klaar'."""
         self.model, self.changed = model, changed
         self.items: dict[str, Item] = {}
@@ -53,6 +54,7 @@ class Library:
         self.wake = threading.Condition()
         self.segmenter = None
         self.tried = False
+        self.judge = kinds.Judge(judge)
         self.seg_lock = threading.Lock()
         self.times: deque = deque(maxlen=12)   # wanneer de laatste nieuwe beelden klaar waren
         self.speed = {"known": 0.02}           # seconden per beeld
@@ -199,10 +201,25 @@ class Library:
         if min(it.w, it.h) < MIN_SIDE:
             return None
         small = images.fit(rgb, WORK)
+        self._judge(it, rgb)
         it.hash = images.dhash(small)
         (CACHE / f"{it.id}_t.jpg").write_bytes(images.jpeg(images.fit(rgb, THUMB), 85))
         (CACHE / f"{it.id}_p.jpg").write_bytes(images.jpeg(images.fit(rgb, PROXY), 88))
         return small, cv2.resize(rgb, (segment.SIZE, segment.SIZE), interpolation=cv2.INTER_AREA if max(it.w, it.h) > segment.SIZE else cv2.INTER_LINEAR)
+
+    def _judge(self, it, rgb=None):
+        """Bepaalt voor de filters wat voor beeld het is. Ook dat wordt bewaard."""
+        f = CACHE / f"{it.id}_k.json"
+        try:
+            it.kind = json.loads(f.read_text("utf-8"))
+            if it.kind["version"] == kinds.VERSION:
+                return
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        if rgb is None:
+            rgb = images.read_rgb(CACHE / f"{it.id}_p.jpg")
+        it.kind = self.judge(images.fit(rgb, PROXY), it.name)
+        f.write_text(json.dumps(it.kind), "utf-8")
 
     def _look(self, it, small, net):
         """Zoekt de hoofdvorm en bewaart het resultaat."""
@@ -233,6 +250,7 @@ class Library:
                     return False
                 it.w, it.h, it.hash = int(z["w"]), int(z["h"]), int(z["hash"])
                 self._finish(it, z["mask"], z["gray"], bool(z["clear"]))
+            self._judge(it)
             return True
         except Exception:
             return False

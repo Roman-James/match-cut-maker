@@ -8,7 +8,7 @@ let items = { items: [], pending: 0, skipped: {}, dropped: [], groups: [] }, cur
 // Verbinding -----------------------------------------------------------------------------
 const send = (what, v, more) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ do: what, v, ...more }));
 const on = {
-  live(d) { Object.assign(live, d); if (d.lang) speak(d.lang); showLive(); if (d.lang) { showItems(); showPreview(); } },
+  live(d) { Object.assign(live, d); if (d.lang) speak(d.lang); showLive(); if (d.lang) { showItems(); trim(); showPreview(); } },
   items(d) { items = d; showItems(); },
   sequence(d) {
     seq.size = d.size; seq.list = d.list; seq.at = new Map(d.list.map((s, i) => [s.id, i]));
@@ -106,10 +106,26 @@ function trim() {                       // dichte groepen tonen één rij, zodat
     s.more.textContent = tr(open ? 'Toon één rij' : `Toon alle ${all.length}`);
   }
 }
+// Filters, met de korte reden die bij een weggelaten beeld staat
+const REASON = { screenshot: 'screenshot', tekst: 'tekst', meme: 'meme', wazig: 'wazig', donker: 'donker' }, WHY = Object.keys(REASON);
+const FILTER = { screenshot: 'Screenshots', tekst: 'Documenten en tekst', meme: 'Memes', wazig: 'Wazige foto’s', donker: 'Heel donkere foto’s' };
+const filters = Object.fromEntries(WHY.map((k) => {
+  const box = el('input', { type: 'checkbox' }), text = el('span'), n = el('span', { className: 'grey', style: 'margin-left:auto' });
+  box.onchange = () => send('filter', box.checked, { id: k });
+  $('filters').append(el('label', { className: 'check' }, box, text, n));
+  return [k, { box, text, n }];
+}));
+function showFilters() {
+  for (const k of WHY) {
+    const f = filters[k], n = items.kinds?.[k] || 0;
+    f.box.checked = !!live.filters?.[k]; f.text.textContent = tr(FILTER[k]); f.n.textContent = n && !items.pending ? tr(`${n} gevonden`) : '';
+  }
+}
 function showItems() {
+  showFilters();
   const { pending, skipped, groups } = items, out = new Set(items.dropped), grid = $('grid'), seen = new Set();
   let chosen = 0, ready = 0;
-  for (const [id, name, isOn, state, match, clear] of items.items) {
+  for (const [id, name, isOn, state, match, clear, why] of items.items) {
     seen.add(id);
     let t = tiles.get(id);
     if (!t) {
@@ -119,13 +135,13 @@ function showItems() {
       tiles.set(id, t);
     }
     if (state === 'klaar' && t.state !== 'klaar') t.b.firstChild.replaceWith(el('img', { src: img(id, 't'), alt: '', loading: 'lazy', width: 160, height: 120 }));
-    t.state = state; t.on = isOn; t.match = match; t.clear = clear;
+    t.state = state; t.on = isOn; t.match = match; t.clear = clear; t.why = why;
     const done = state === 'klaar', misfit = isOn && done && out.has(id);
-    t.pct.textContent = !done ? '' : !clear ? tr('onduidelijk') : match == null ? '' : `${match}%`;
-    t.word.textContent = tr(!done ? 'wacht' : misfit ? 'kan niet' : isOn ? 'aan' : 'uit');
+    t.pct.textContent = !done ? '' : why ? '' : !clear ? tr('onduidelijk') : match == null ? '' : `${match}%`;
+    t.word.textContent = tr(!done ? 'wacht' : misfit ? 'kan niet' : why ? REASON[why] : isOn ? 'aan' : 'uit');
     t.b.setAttribute('aria-pressed', isOn && !misfit && done);
     t.b.classList.toggle('out', misfit);
-    t.b.title = tr(misfit ? live.mirror ? 'Dit beeld kan niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : !done ? '' : !clear ? 'De app kon hier geen duidelijke vorm in vinden.' : match == null ? '' : `De vorm is voor ${match}% gelijk aan het voorbeeld van de groep.`);
+    t.b.title = tr(misfit ? live.mirror ? 'Dit beeld kan niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : !done ? '' : why ? 'Weggelaten door een filter. Klik om dit beeld toch te gebruiken.' : !clear ? 'De app kon hier geen duidelijke vorm in vinden.' : match == null ? '' : `De vorm is voor ${match}% gelijk aan het voorbeeld van deze shape.`);
     if (done) ready++;
     if (isOn && done) chosen++;
   }
@@ -135,10 +151,12 @@ function showItems() {
   groups.forEach((g, n) => {
     const ids = g.ids.filter((id) => seen.has(id)).sort((x, y) => out.has(x) - out.has(y));   // wat niet in beeld kan achteraan
     ids.forEach((id) => left.delete(id));
-    if (ids.length) plan.push({ key: g.id, g, ids, title: tr(`Groep ${n + 1}${g.word && `, ${g.word}`}`) });
+    if (ids.length) plan.push({ key: g.id, g, ids, title: tr(`Shape ${n + 1}${g.word && `, ${g.word}`}`) });
   });
-  const busy = [...left].filter((id) => tiles.get(id).state !== 'klaar'), loose = [...left].filter((id) => tiles.get(id).state === 'klaar').sort((x, y) => (tiles.get(y).clear - tiles.get(x).clear) || (tiles.get(y).match - tiles.get(x).match));
+  const busy = [...left].filter((id) => tiles.get(id).state !== 'klaar'), hidden = [...left].filter((id) => tiles.get(id).why).sort((x, y) => WHY.indexOf(tiles.get(x).why) - WHY.indexOf(tiles.get(y).why));
+  const loose = [...left].filter((id) => tiles.get(id).state === 'klaar' && !tiles.get(id).why).sort((x, y) => (tiles.get(y).clear - tiles.get(x).clear) || (tiles.get(y).match - tiles.get(x).match));
   if (loose.length) plan.push({ key: 'los', ids: loose, title: tr(pending ? 'Nog niet ingedeeld' : 'Past niet goed') });
+  if (hidden.length) plan.push({ key: 'filter', ids: hidden, title: tr('Weggelaten door filters') });
   if (busy.length) plan.push({ key: 'bezig', ids: busy, title: tr('Wordt bekeken') });
   const keys = plan.map((q) => q.key), focus = document.activeElement?.closest?.('.pick,.group'), top = grid.scrollTop;
   let moved = false;
@@ -146,7 +164,7 @@ function showItems() {
   for (const q of plan) {
     const s = section(q.key), ids = q.ids.join(), n = q.ids.filter((id) => tiles.get(id).on && !out.has(id)).length;
     s.title.textContent = q.title;
-    s.info.textContent = `${plural(q.ids.length, 'beeld', 'beelden')}, ${tr(`${n} aan`)}` + (q.key === 'los' && !pending ? `. ${tr('Klik op een beeld om het toch te gebruiken.')}` : '');
+    s.info.textContent = `${plural(q.ids.length, 'beeld', 'beelden')}, ${tr(`${n} aan`)}` + (/^(los|filter)$/.test(q.key) && !pending ? `. ${tr('Klik op een beeld om het toch te gebruiken.')}` : '');
     s.box.hidden = !q.g; s.shape.style.display = q.g ? '' : 'none';
     if (q.g) { s.box.checked = q.g.on; s.box.disabled = !!pending; s.box.setAttribute('aria-label', `${q.title}, ${tr('gebruiken')}`); s.path.setAttribute('points', q.g.outline.join(' ')); }
     s.b.classList.toggle('off', q.g ? !q.g.on : true);
@@ -159,8 +177,8 @@ function showItems() {
     if (focus?.isConnected && focus !== document.activeElement && focus.matches('.pick')) focus.focus({ preventScroll: true });
   }
   $('limitX').textContent = pending || !ready ? tr('Beelden met dezelfde vorm komen bij elkaar te staan.')
-    : !groups.length ? tr('Geen groepen bij deze stand. Zet de schuif losser.')
-      : `${plural(groups.length, 'groep', 'groepen')}. ${loose.length ? plural(loose.length, 'beeld past niet goed en staat uit.', 'beelden passen niet goed en staan uit.') : tr('Alle beelden passen.')}`;
+    : !groups.length ? tr('Geen shapes bij deze stand. Zet de schuif losser.')
+      : `${plural(groups.length, 'shape', 'shapes')}. ${loose.length ? plural(loose.length, 'beeld past niet goed en staat uit.', 'beelden passen niet goed en staan uit.') : tr('Alle beelden passen.')}`;
   const total = items.items.length, fits = chosen - out.size;
   $('empty').hidden = total > 0;
   const all = total + items.coming, working = pending || items.coming;
@@ -208,6 +226,7 @@ function showLive() {
   r.replaceChildren(l.record_error ? `${tr('Opnemen mislukt:')} ${tr(l.record_error)}` : l.saving ? tr('Video bewaren...') : '');
   if (l.saved && !l.record_error) r.append(`${tr('Bewaard als')} ${l.saved.split(/[\\/]/).pop()}. `, el('button', { type: 'button', className: 'link', textContent: tr('Toon in map'), onclick: () => send('reveal') }));
   $('webgo').textContent = tr(l.web ? 'Stoppen' : 'Beelden ophalen');
+  showFilters();
   $('folderE').hidden = !l.folder_error; $('folderE').textContent = tr(l.folder_error || '');
   const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = tr(l.web || l.web_error || ''); w.className = l.web ? '' : 'warn';
   $('fatal').hidden = !l.fatal; $('fatal').textContent = tr(l.fatal || '');

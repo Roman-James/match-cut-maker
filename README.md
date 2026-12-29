@@ -28,7 +28,7 @@ The Mac version has **not been tested on a Mac yet**, so there is no ready-made 
 1. Install [uv](https://docs.astral.sh/uv/). To get images from websites you also need Chrome or Edge.
 2. [Download the source code](https://github.com/Roman-James/match-cut-maker/archive/refs/heads/main.zip) and unzip it.
 3. Open Terminal, type `cd ` followed by a space, drag the unzipped folder into the window and press Enter.
-4. Run `bash "Start op Mac.command"`. The first time, this also downloads the model (115 MB).
+4. Run `bash "Start op Mac.command"`. The first time, this also downloads the models (205 MB).
 
 Does it work, or not? Let me know under [Issues](https://github.com/Roman-James/match-cut-maker/issues).
 
@@ -36,9 +36,15 @@ Does it work, or not? Let me know under [Issues](https://github.com/Roman-James/
 
 ### 1. Choose your images
 
-Drag a folder into the window or paste a link to a website. The app finds the main shape in every image and puts images with the same shape together. You decide which groups go in. **How alike must shapes be** sets how strict the app is. Images that match poorly are at the bottom and are off by default.
+Drag a folder into the window or paste a link to a website. You first see a preview with a few images, how many there are and how long it will take on your computer. You can also choose to use fewer images.
 
-![The Images screen, with photos grouped by shape and a percentage for each photo](docs/images-en.png)
+![The preview window, with sample photos, the number of images and the expected time](docs/preview-en.png)
+
+The app finds the main shape in every image and puts images with the same shape together. You decide which shapes go in. **How alike must shapes be** sets how strict the app is. Images that match poorly are at the bottom and are off by default.
+
+**Filters** leave out screenshots, documents and text, memes, blurry photos and very dark photos. You turn each one on or off. What is left out stays visible with the reason, one click brings it back, and nothing is deleted from your computer. The filters are not perfect, so have a quick look at what they leave out.
+
+![The Images screen, with photos sorted by shape and a percentage for each photo](docs/images-en.png)
 
 ### 2. Play the match cut live
 
@@ -90,7 +96,9 @@ The code comments are in Dutch.
 | File | Task |
 | --- | --- |
 | `matchcut/segment.py` | find the main shape (BiRefNet lite, otherwise large areas) |
+| `matchcut/kinds.py` | recognise screenshots, text, memes, blurry and dark photos (CLIP) |
 | `matchcut/shapes.py` | compare, group, align and order shapes |
+| `matchcut/preview.py` | preview with the expected time |
 | `matchcut/library.py` | read and analyse images and keep the results |
 | `matchcut/engine.py` | live view in OpenGL, in its own process |
 | `matchcut/output.py` | Spout and Syphon |

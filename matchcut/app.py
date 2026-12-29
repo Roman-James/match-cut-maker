@@ -16,12 +16,13 @@ from pathlib import Path
 
 import numpy as np
 
-from . import engine, library, scrape, shapes
+from . import engine, kinds, library, scrape, shapes
 from .preview import Preview
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 UI = ROOT / "matchcut" / "ui"
 MODEL = ROOT / "models" / "birefnet_lite_fp16.onnx"
+JUDGE = ROOT / "models" / "clip_vision_int8.onnx"
 SIDE = (240, 7680)                     # kleinste en grootste breedte of hoogte
 SETTINGS = library.HOME / "instellingen.json"
 MIRROR = 0.6                           # deel van het beeld dat gespiegeld mag worden
@@ -36,12 +37,16 @@ def load_settings() -> dict:
         name = ctypes.create_unicode_buffer(85)
         ctypes.windll.kernel32.GetUserDefaultLocaleName(name, 85)
         region = name.value
-    look = {"dark": False, "lang": "nl" if region.lower().startswith(("nl", "dutch")) else "en"}
+    look = {"dark": False, "lang": "nl" if region.lower().startswith(("nl", "dutch")) else "en",
+            "filters": dict(kinds.FILTERS)}
     try:
         saved = json.loads(SETTINGS.read_text("utf-8"))
         look["dark"] = bool(saved.get("dark"))
         if saved.get("lang") in ("nl", "en"):
             look["lang"] = saved["lang"]
+        for k, v in (saved.get("filters") or {}).items():
+            if k in kinds.FILTERS:
+                look["filters"][k] = bool(v)
     except (OSError, ValueError, AttributeError):
         pass
     return look
@@ -57,6 +62,7 @@ class App:
                      "saved": None, "record_error": None, "current": None, "web": None, "web_error": None, "folder_error": None,
                      "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False}
         self.live |= load_settings()
+        self.reasons: dict[str, str] = {}  # beelden die een filter weglaat, met de reden
         self.stats: dict = {}
         self.sequence: list[dict] = []
         self.dropped: list[str] = []
@@ -66,6 +72,7 @@ class App:
         self.sim = None
         self.sim_lock = threading.Lock()
         self.groups: list[dict] = []
+        self.kind_count: dict[str, int] = {}   # hoeveel beelden elk filter herkent
         self.match: dict[str, int] = {}    # hoeveel procent elk beeld op zijn voorbeeld lijkt
         self.wanted: set[str] | None = None    # beelden uit de gekozen groepen; None is steeds de grootste groep
         self.web_round = 0
@@ -76,7 +83,7 @@ class App:
         self.items_dirty = threading.Event()
         self.worker = ThreadPoolExecutor(6)
         self.window = None
-        self.library = library.Library(MODEL, self.library_changed)
+        self.library = library.Library(MODEL, self.library_changed, JUDGE)
         ctx = mp.get_context("spawn")
         self.pipe, child = ctx.Pipe()
         self.pipe_lock = threading.Lock()
@@ -153,8 +160,8 @@ class App:
     def items(self):
         lib = self.library
         with lib.lock:
-            return {"items": [[i.id, i.name, i.on, i.state, self.match.get(i.id), bool(i.shape and i.shape.clear)] for i in lib.items.values()], "pending": lib.pending,
-                    "skipped": lib.skipped, "coming": self.coming, "left": self.left(), "dropped": self.dropped, "groups": self.groups}
+            return {"items": [[i.id, i.name, i.on, i.state, self.match.get(i.id), bool(i.shape and i.shape.clear), self.reasons.get(i.id)] for i in lib.items.values()], "pending": lib.pending,
+                    "skipped": lib.skipped, "coming": self.coming, "left": self.left(), "dropped": self.dropped, "groups": self.groups, "kinds": self.kind_count}
 
     def left(self):
         """Hoeveel seconden het nog duurt. Ophalen en bekijken gaan tegelijk, dus de langste telt."""
@@ -197,8 +204,15 @@ class App:
     def regroup(self):
         """Verdeel de beelden in vormgroepen en zet aan wat bij een gekozen groep hoort."""
         ready = self.library.ready()
+        self.kind_count = {k: sum(kinds.matches(i.kind, k) for i in ready) for k in kinds.FILTERS}
+        self.reasons = {i.id: why for i in ready if i.pick is not True and (why := kinds.reason(i.kind, self.live["filters"]))}
+        for i in ready:
+            if i.id in self.reasons:
+                i.on = False
+        ready = self.usable()
         if not ready:
             self.groups, self.match = [], {}
+            self.items_dirty.set()
             return
         sim = self.similarity(ready)
         found = shapes.groups(sim, np.array([i.shape.clear for i in ready]), self.live["limit"] / 100)
@@ -222,8 +236,11 @@ class App:
         self.groups, self.match = group, match
         self.items_dirty.set()
 
+    def usable(self):
+        return [i for i in self.library.ready() if i.id not in self.reasons]
+
     def arrange(self):
-        ready = self.library.ready()
+        ready = self.usable()
         sim = self.similarity(ready)
         pos = [n for n, i in enumerate(ready) if i.on]
         use = [ready[n] for n in pos]
@@ -279,6 +296,10 @@ class App:
         elif do == "lang" and v in ("nl", "en"):
             self.set(lang=v)
             self.save_settings()
+        elif do == "filter" and c.get("id") in kinds.FILTERS:
+            self.set(filters=self.live["filters"] | {c["id"]: bool(v)})
+            self.save_settings()
+            self.changed_choice()
         elif do == "step":
             self.play(False)
             self.to_engine(step=1 if v > 0 else -1)
@@ -348,7 +369,7 @@ class App:
             self.close_preview()
 
     def save_settings(self):
-        SETTINGS.write_text(json.dumps({k: self.live[k] for k in ("dark", "lang")}), "utf-8")
+        SETTINGS.write_text(json.dumps({k: self.live[k] for k in ("dark", "lang", "filters")}), "utf-8")
 
     def title_bar(self):
         """Laat de titelbalk van Windows meekleuren."""

@@ -28,7 +28,7 @@ De Mac-versie is **nog niet op een Mac getest**. Er is daarom nog geen kant-en-k
 1. Installeer [uv](https://docs.astral.sh/uv/). Voor beelden van websites heb je ook Chrome of Edge nodig.
 2. [Download de broncode](https://github.com/Roman-James/match-cut-maker/archive/refs/heads/main.zip) en pak het zipbestand uit.
 3. Open Terminal, typ `cd ` met een spatie erachter, sleep de uitgepakte map in het venster en druk op Enter.
-4. Voer `bash "Start op Mac.command"` uit. De eerste keer haalt dit ook het model op (115 MB).
+4. Voer `bash "Start op Mac.command"` uit. De eerste keer haalt dit ook de modellen op (205 MB).
 
 Werkt het wel of juist niet? Laat het weten bij [Issues](https://github.com/Roman-James/match-cut-maker/issues).
 
@@ -36,9 +36,15 @@ Werkt het wel of juist niet? Laat het weten bij [Issues](https://github.com/Roma
 
 ### 1. Kies je beelden
 
-Sleep een map in het venster of plak een link van een website. De app zoekt in elk beeld de hoofdvorm en zet beelden met dezelfde vorm bij elkaar. Per groep kies je of hij meedoet. Met **Hoe gelijk moet de vorm zijn** bepaal je hoe streng de app is. Wat niet goed past, staat onderaan en gaat vanzelf uit.
+Sleep een map in het venster of plak een link van een website. Je ziet eerst een voorbeeld met een paar beelden, hoeveel het er zijn en hoelang het op jouw computer duurt. Je kunt ook minder beelden kiezen.
 
-![Het scherm Beelden, met foto's in groepen op vorm en een percentage per foto](docs/images-nl.png)
+![Het voorbeeldvenster, met voorbeeldfoto's, het aantal beelden en de verwachte duur](docs/preview-nl.png)
+
+De app zoekt in elk beeld de hoofdvorm en zet beelden met dezelfde vorm bij elkaar. Per shape kies je of hij meedoet. Met **Hoe gelijk moet de vorm zijn** bepaal je hoe streng de app is. Wat niet goed past, staat onderaan en gaat vanzelf uit.
+
+**Filters** laten screenshots, documenten en tekst, memes, wazige foto's en heel donkere foto's weg. Je zet ze los van elkaar aan of uit. Wat wegvalt blijft zichtbaar met de reden erbij, met één klik gebruik je het toch, en er wordt niets van je computer verwijderd. De filters zitten er soms naast, dus kijk even wat ze weglaten.
+
+![Het scherm Beelden, met foto's per shape en een percentage per foto](docs/images-nl.png)
 
 ### 2. Speel de match cut live
 
@@ -88,7 +94,9 @@ uv run python -m pytest
 | Bestand | Taak |
 | --- | --- |
 | `matchcut/segment.py` | hoofdvorm vinden (BiRefNet lite, anders grote vlakken) |
+| `matchcut/kinds.py` | screenshots, tekst, memes, wazige en donkere foto's herkennen (CLIP) |
 | `matchcut/shapes.py` | vormen vergelijken, groeperen, uitlijnen en op volgorde zetten |
+| `matchcut/preview.py` | voorbeeld met de verwachte duur |
 | `matchcut/library.py` | inlezen, analyseren en resultaten bewaren |
 | `matchcut/engine.py` | live beeld in OpenGL, in een eigen proces |
 | `matchcut/output.py` | Spout en Syphon |
