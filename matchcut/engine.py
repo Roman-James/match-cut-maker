@@ -72,7 +72,7 @@ class Engine:
         for k, v in ((glfw.VISIBLE, False), (glfw.CONTEXT_VERSION_MAJOR, 3), (glfw.CONTEXT_VERSION_MINOR, 3),
                      (glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE), (glfw.OPENGL_FORWARD_COMPAT, True), (glfw.AUTO_ICONIFY, False)):
             glfw.window_hint(k, v)
-        self.win = glfw.create_window(960, 540, "Match cut maker, live beeld", None, None)
+        self.win = glfw.create_window(960, 540, "Match cut maker live", None, None)
         if not self.win:
             raise RuntimeError("OpenGL 3.3 is niet beschikbaar op deze computer.")
         glfw.make_context_current(self.win)
@@ -99,7 +99,7 @@ class Engine:
         self.rec = None
         self.last_click, self.saved = 0.0, (100, 100, 960, 540)
         self.running, self.stats = True, []
-        self.encoder = None
+        self.encoder: dict = {}                # klein en groot beeld kunnen een andere coder nodig hebben
         self.set_size(1440, 1080)
 
     # Opzet ------------------------------------------------------------------------------
@@ -340,19 +340,20 @@ class Engine:
         from .recorder import Recorder, ffmpeg_path, pick_encoder
         if self.rec:
             return
-        if self.encoder is None:
+        big = max(self.w, self.h) > 4096
+        if big not in self.encoder:
             # Een keer uitproberen kost even; dat mag het beeld niet ophouden.
             def probe():
                 try:
                     exe = ffmpeg_path()
-                    self.encoder = (exe, pick_encoder(exe))
+                    self.encoder[big] = (exe, pick_encoder(exe, big))
                     self.pending_record = path
                 except Exception as e:
                     self.send(recording=False, record_error=str(e))
             threading.Thread(target=probe, daemon=True).start()
             return
         w, h = self.w, self.h
-        r = Recorder(path, w, h, FPS, *self.encoder)
+        r = Recorder(path, w, h, FPS, *self.encoder[big])
         r.tex = self.gl.texture((w, h * 3 // 2), 1)
         r.fbo = self.gl.framebuffer([r.tex])
         r.ring = [self.gl.buffer(reserve=w * h * 3 // 2) for _ in range(3)]

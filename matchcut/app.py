@@ -21,8 +21,29 @@ from . import engine, library, scrape, shapes
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 UI = ROOT / "matchcut" / "ui"
 MODEL = ROOT / "models" / "birefnet_lite_fp16.onnx"
-SIZES = [(1440, 1080), (1920, 1080), (3840, 2160), (1080, 1920)]
+SIDE = (240, 7680)                     # kleinste en grootste breedte of hoogte
+SETTINGS = library.HOME / "instellingen.json"
 MIRROR = 0.6                           # deel van het beeld dat gespiegeld mag worden
+
+
+def load_settings() -> dict:
+    """Kleur en taal van de vorige keer. De eerste keer: wit, en Nederlands als de computer dat ook is."""
+    import locale
+    region = locale.getlocale()[0] or ""
+    if sys.platform == "win32":
+        import ctypes
+        name = ctypes.create_unicode_buffer(85)
+        ctypes.windll.kernel32.GetUserDefaultLocaleName(name, 85)
+        region = name.value
+    look = {"dark": False, "lang": "nl" if region.lower().startswith(("nl", "dutch")) else "en"}
+    try:
+        saved = json.loads(SETTINGS.read_text("utf-8"))
+        look["dark"] = bool(saved.get("dark"))
+        if saved.get("lang") in ("nl", "en"):
+            look["lang"] = saved["lang"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    return look
 
 
 class App:
@@ -30,10 +51,11 @@ class App:
         self.token = secrets.token_urlsafe(24)
         self.loop = asyncio.new_event_loop()
         self.sockets: set = set()
-        self.live = {"play": False, "tempo": 2, "align": 100, "dim": 0, "limit": 75, "balance": 20, "size": 0, "mirror": False,
+        self.live = {"play": False, "tempo": 2, "align": 100, "dim": 0, "limit": 75, "balance": 20, "size": [1440, 1080], "mirror": False,
                      "share": False, "share_error": None, "window": False, "recording": False, "saving": False,
                      "saved": None, "record_error": None, "current": None, "web": None, "web_error": None,
                      "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False}
+        self.live |= load_settings()
         self.stats: dict = {}
         self.sequence: list[dict] = []
         self.dropped: list[str] = []
@@ -57,7 +79,7 @@ class App:
         self.engine = ctx.Process(target=engine.run, args=(child,), daemon=False)
         self.engine.start()
         child.close()
-        self.to_engine(size=SIZES[0], tempo=2, align=1.0)
+        self.to_engine(size=self.live["size"], tempo=2, align=1.0)
         for f in (self.listen, self.arrange_loop, self.items_loop):
             threading.Thread(target=f, daemon=True).start()
 
@@ -196,7 +218,7 @@ class App:
         sim = self.similarity(ready)
         pos = [n for n, i in enumerate(ready) if i.on]
         use = [ready[n] for n in pos]
-        W, H = SIZES[self.live["size"]]
+        W, H = self.live["size"]
         r = shapes.arrange([i.shape for i in use], W, H, self.live["balance"] / 100, self.manual,
                            sim[np.ix_(pos, pos)] if use else None, MIRROR if self.live["mirror"] else 0.0)
         by = {i.id: i for i in use}
@@ -208,7 +230,7 @@ class App:
         self.items_dirty.set()
 
     def seq(self):
-        return {"size": SIZES[self.live["size"]], "list": self.sequence}
+        return {"size": self.live["size"], "list": self.sequence}
 
     # Opdrachten uit de UI -----------------------------------------------------------------
     def play(self, on):
@@ -238,9 +260,16 @@ class App:
         elif do == "mirror":
             self.set(mirror=bool(v))
             self.dirty.set()
-        elif do == "size" and int(v) in range(len(SIZES)) and not self.live["recording"]:
-            self.set(size=int(v))
+        elif do == "size" and not self.live["recording"]:
+            self.set(size=[min(SIDE[1], max(SIDE[0], int(x) // 2 * 2)) for x in v[:2]])   # video wil even maten
             self.dirty.set()
+        elif do == "dark":
+            self.set(dark=bool(v))
+            self.save_settings()
+            self.worker.submit(self.title_bar)
+        elif do == "lang" and v in ("nl", "en"):
+            self.set(lang=v)
+            self.save_settings()
         elif do == "step":
             self.play(False)
             self.to_engine(step=1 if v > 0 else -1)
@@ -298,6 +327,17 @@ class App:
         elif do == "web_stop":
             self.web_round += 1
             self.set(web=None)
+
+    def save_settings(self):
+        SETTINGS.write_text(json.dumps({k: self.live[k] for k in ("dark", "lang")}), "utf-8")
+
+    def title_bar(self):
+        """Laat de titelbalk van Windows meekleuren."""
+        if sys.platform != "win32" or not self.window:
+            return
+        import ctypes
+        on = ctypes.c_int(self.live["dark"])
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(self.window.native.Handle.ToInt64()), 20, ctypes.byref(on), 4)
 
     def changed_choice(self, forget=()):
         """Pas een keuze meteen toe. Van beelden in `forget` vervalt de losse keuze."""
@@ -365,9 +405,13 @@ class App:
 
         async def file(req):
             name = req.match_info["name"] or "index.html"
-            if name not in ("index.html", "app.js", "style.css"):
+            if name not in ("index.html", "app.js", "taal.js", "style.css", "logo.png"):
                 raise web.HTTPNotFound()
-            r = web.FileResponse(UI / name)
+            if name == "index.html":       # meteen in de goede kleur, zonder witte flits
+                look = f'<html lang="{self.live["lang"]}" class="{"donker" if self.live["dark"] else ""}">'
+                r = web.Response(text=(UI / name).read_text("utf-8").replace('<html lang="nl">', look), content_type="text/html")
+            else:
+                r = web.FileResponse(UI / name)
             r.headers["Cache-Control"] = "no-cache"
             return r
 
@@ -442,13 +486,17 @@ def main():
         except KeyboardInterrupt:
             pass
     else:
+        if sys.platform == "win32":        # eigen icoon in de taakbalk in plaats van dat van Python
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MatchCutMaker")
         import webview
         from webview.dom import DOMEventHandler
-        app.window = webview.create_window("Match cut maker", app.url, width=1300, height=860, min_size=(420, 480), background_color="#ffffff")
+        app.window = webview.create_window("Match cut maker", app.url, width=1300, height=860, min_size=(420, 480), background_color="#0b0b0b" if app.live["dark"] else "#ffffff")
         def dropped(e):
             files = [f.get("pywebviewFullPath") for f in e["dataTransfer"]["files"]]
             app.worker.submit(app.open_paths, [f for f in files if f])
         def bind():
+            app.title_bar()
             app.window.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, False, debounce=500)
             app.window.dom.document.events.drop += DOMEventHandler(dropped, True, False)
         webview.start(bind, icon=str(ROOT / "bouw" / "icoon.ico"))

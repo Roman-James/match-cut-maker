@@ -13,7 +13,7 @@ BUILD_ONLY = {"pytest", "iniconfig", "pluggy", "pygments", "sympy", "mpmath", "s
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
-    shutil.copy(ROOT / "LICENTIES.md", OUT / "Overzicht.md")
+    shutil.copy(ROOT / "THIRD-PARTY.md", OUT / "Overview.md")
     for f in ("GPL-3.0.txt", "LGPL-3.0.txt"):
         shutil.copy(ROOT / "bouw" / f, OUT / f)
     python = next((p for p in (Path(sys.base_prefix) / "LICENSE.txt", *Path(sys.base_prefix).glob("lib/python3*/LICENSE.txt")) if p.exists()), None)

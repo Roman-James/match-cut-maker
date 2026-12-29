@@ -18,10 +18,15 @@ def ffmpeg_path() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def pick_encoder(ffmpeg: str) -> list[str]:
-    """Eerste coder die het echt doet, met de processor als laatste redmiddel."""
+def pick_encoder(ffmpeg: str, big=False) -> list[str]:
+    """Eerste coder die het echt doet, met de processor als laatste redmiddel.
+
+    `big` is voor beelden met een kant boven 4096: dat kan een videokaart alleen als HEVC.
+    """
     gpu = {"win32": [["h264_nvenc", "-preset", "p5", "-cq", "19", "-b:v", "0"], ["h264_amf", "-quality", "quality", "-b:v", "30M"], ["h264_qsv", "-global_quality", "20"]],
            "darwin": [["h264_videotoolbox", "-b:v", "40M"]]}.get(sys.platform, [])
+    if big:
+        gpu = [[c[0].replace("h264", "hevc"), *c[1:], "-tag:v", "hvc1"] for c in gpu]
     for c in gpu:
         test = [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=s=640x480:d=0.1", "-pix_fmt", "nv12", "-c:v", *c, "-f", "null", "-"]
         try:

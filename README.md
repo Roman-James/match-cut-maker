@@ -1,72 +1,82 @@
-<h1><img src="docs/logo.svg" width="48" alt=""> Match cut maker</h1>
+<h1><img src="docs/logo.png" width="56" alt=""> Match cut maker</h1>
 
-Maakt van een map met losse foto's een live match cut. Elke cut springt naar een ander beeld, maar de hoofdvorm blijft op dezelfde plek en even groot staan.
+**English** | [Nederlands](README.nl.md)
 
-<p align="center"><img src="docs/demo.gif" width="560" alt="Een maan, een klok, een basketbal en een kop koffie wisselen elkaar af op precies dezelfde plek. Daarna wordt alles om de vorm zwart."></p>
+Turns a folder of loose photos into a live match cut. Every cut jumps to another image, while the main shape stays in the same place at the same size.
+
+<p align="center"><img src="docs/demo.gif" width="560" alt="A moon, a clock, a basketball and a cup of coffee alternate in exactly the same place. Then everything around the shape turns black."></p>
 
 <p align="center">
-<a href="https://github.com/Roman-James/match-cut-maker/releases/latest/download/Match-cut-maker-Windows.exe"><img src="docs/knop-windows.svg" height="64" alt="Download voor Windows"></a>&nbsp;&nbsp;
-<a href="#mac"><img src="docs/knop-mac.svg" height="64" alt="Mac: zelf starten"></a>
+<a href="https://github.com/Roman-James/match-cut-maker/releases/latest/download/Match-cut-maker-Windows.exe"><img src="docs/button-windows.svg" height="64" alt="Download for Windows"></a>&nbsp;&nbsp;
+<a href="#mac"><img src="docs/button-mac.svg" height="64" alt="Mac: run it yourself"></a>
 </p>
 
-## Installeren
+## Install
 
 ### Windows
 
-1. Klik op **Download voor Windows** en open het bestand.
-2. Windows kan melden dat het je pc heeft beschermd. Dat komt doordat het bestand niet digitaal ondertekend is. Klik op **Meer informatie** en dan op **Toch uitvoeren**.
-3. Volg de stappen en start **Match cut maker** vanuit het startmenu.
+1. Click **Download for Windows** and open the file.
+2. Windows may say that it protected your PC, because the file is not digitally signed. Click **More info** and then **Run anyway**.
+3. Follow the steps and start **Match cut maker** from the Start menu.
 
-Je hebt Windows 10 of 11 nodig (64 bit). Een losse videokaart maakt het analyseren van foto's veel sneller. Alle versies, met controlegetal, staan bij de [releases](https://github.com/Roman-James/match-cut-maker/releases).
+You need Windows 10 or 11 (64-bit). A dedicated graphics card makes analysing photos much faster. All versions, with checksums, are under [releases](https://github.com/Roman-James/match-cut-maker/releases).
 
 ### Mac
 
-De Mac-versie is **nog niet op een Mac getest**. Er is daarom nog geen kant-en-klare app. Zelf proberen kan zo:
+The Mac version has **not been tested on a Mac yet**, so there is no ready-made app. You can try it yourself:
 
-1. Installeer [uv](https://docs.astral.sh/uv/). Voor beelden van websites heb je ook Chrome of Edge nodig.
-2. [Download de broncode](https://github.com/Roman-James/match-cut-maker/archive/refs/heads/main.zip) en pak het zipbestand uit.
-3. Open Terminal, typ `cd ` met een spatie erachter, sleep de uitgepakte map in het venster en druk op Enter.
-4. Voer `bash "Start op Mac.command"` uit. De eerste keer haalt dit ook het model op (115 MB).
+1. Install [uv](https://docs.astral.sh/uv/). To get images from websites you also need Chrome or Edge.
+2. [Download the source code](https://github.com/Roman-James/match-cut-maker/archive/refs/heads/main.zip) and unzip it.
+3. Open Terminal, type `cd ` followed by a space, drag the unzipped folder into the window and press Enter.
+4. Run `bash "Start op Mac.command"`. The first time, this also downloads the model (115 MB).
 
-Werkt het wel of juist niet? Laat het weten bij [Issues](https://github.com/Roman-James/match-cut-maker/issues).
+Does it work, or not? Let me know under [Issues](https://github.com/Roman-James/match-cut-maker/issues).
 
-## Zo werkt het
+## How it works
 
-### 1. Kies je beelden
+### 1. Choose your images
 
-Sleep een map in het venster of plak een link van een website. De app zoekt in elk beeld de hoofdvorm en zet beelden met dezelfde vorm bij elkaar. Per groep kies je of hij meedoet. Met **Hoe gelijk moet de vorm zijn** bepaal je hoe streng de app is. Wat niet goed past, staat onderaan en gaat vanzelf uit.
+Drag a folder into the window or paste a link to a website. The app finds the main shape in every image and puts images with the same shape together. You decide which groups go in. **How alike must shapes be** sets how strict the app is. Images that match poorly are at the bottom and are off by default.
 
-![Het scherm Beelden, met foto's in groepen op vorm en een percentage per foto](docs/beelden.png)
+![The Images screen, with photos grouped by shape and a percentage for each photo](docs/images-en.png)
 
-### 2. Speel de match cut live
+### 2. Play the match cut live
 
-Regel het tempo, hoe precies de vormen op elkaar liggen en in welke volgorde ze komen. Met **Omgeving donkerder** wordt alles om de vorm donker, tot helemaal zwart.
+Set the speed, how exactly the shapes line up and the order they come in. **Darken surroundings** darkens everything around the shape, all the way to black.
 
-![Het scherm Live, met een klok waarvan de omgeving donker is gemaakt](docs/donker.png)
+![The Live screen, with the surroundings of a clock darkened](docs/live-en.png)
 
-### 3. Stuur het beeld door
+### 3. Send it on
 
-- **Spout** (Windows) of **Syphon** (Mac): kies `MatchCut` als bron in je VJ-programma.
-- **Eigen venster**: zet het op een tweede scherm en dubbelklik voor volledig scherm.
-- **Video opnemen**: bewaart een mp4 op 60 beelden per seconde, tot 3840 x 2160.
+- **Spout** (Windows) or **Syphon** (Mac): choose `MatchCut` as a source in your VJ program.
+- **Separate window**: put it on a second screen and double-click for full screen.
+- **Record video**: saves an mp4 at 60 frames per second.
 
-## Toetsen
+**Size** has 15 common sizes, from old projectors to LED walls and Reels, or enter your own up to 7680 pixels.
 
-| Toets | Wat het doet |
+## Black version
+
+Click **Black version** at the top right and the whole app goes black. The app remembers your choice, and your language too.
+
+![The Live screen in the black version](docs/black-en.png)
+
+## Keys
+
+| Key | What it does |
 | --- | --- |
-| F11 | volledig scherm aan of uit (Escape sluit het ook) |
-| 1 | naar Beelden |
-| 2 | naar Live |
-| Spatie | afspelen of pauze |
-| Pijl links, pijl rechts | vorig of volgend beeld |
+| F11 | full screen on or off (Escape also closes it) |
+| 1 | go to Images |
+| 2 | go to Live |
+| Space | play or pause |
+| Left, right arrow | previous or next image |
 
 ## Privacy
 
-Je foto's worden op je eigen computer bekeken en gaan nergens heen. De app gaat alleen het internet op als je zelf een link van een website invult. Verkleinde versies en gevonden vormen worden bewaard in `.matchcutmaker` in je gebruikersmap, zodat een map de volgende keer meteen klaarstaat.
+Your photos are analysed on your own computer and are not sent anywhere. The app only goes online when you enter a website link yourself. Small versions, detected shapes and your settings are kept in `.matchcutmaker` in your user folder, so a folder is ready right away next time.
 
-Gebruik je beelden van een website, let dan zelf op de rechten van de maker.
+If you use images from a website, check the maker's rights yourself.
 
-## Ontwikkelen
+## Development
 
 ```
 uv sync
@@ -75,17 +85,19 @@ uv run python start.py
 uv run python -m pytest
 ```
 
-| Bestand | Taak |
+The code comments are in Dutch.
+
+| File | Task |
 | --- | --- |
-| `matchcut/segment.py` | hoofdvorm vinden (BiRefNet lite, anders grote vlakken) |
-| `matchcut/shapes.py` | vormen vergelijken, groeperen, uitlijnen en op volgorde zetten |
-| `matchcut/library.py` | inlezen, analyseren en resultaten bewaren |
-| `matchcut/engine.py` | live beeld in OpenGL, in een eigen proces |
-| `matchcut/output.py` | Spout en Syphon |
-| `matchcut/recorder.py` | video via FFmpeg |
-| `matchcut/scrape.py` | beelden van een webpagina halen |
-| `matchcut/app.py`, `matchcut/ui/` | venster, koppeling en UI |
+| `matchcut/segment.py` | find the main shape (BiRefNet lite, otherwise large areas) |
+| `matchcut/shapes.py` | compare, group, align and order shapes |
+| `matchcut/library.py` | read and analyse images and keep the results |
+| `matchcut/engine.py` | live view in OpenGL, in its own process |
+| `matchcut/output.py` | Spout and Syphon |
+| `matchcut/recorder.py` | video through FFmpeg |
+| `matchcut/scrape.py` | get images from a web page |
+| `matchcut/app.py`, `matchcut/ui/` | window, connection and UI (`taal.js` holds the translation) |
 
-Een tag zoals `v0.2` bouwt het installatiebestand en maakt een release, zie `.github/workflows/release.yml`. Zelf bouwen kan met `uv run pyinstaller bouw/matchcut.spec --noconfirm` en daarna Inno Setup met `bouw/installatie.iss`.
+A tag such as `v0.3` builds the installer and makes a release, see `.github/workflows/release.yml`. To build it yourself, run `uv run pyinstaller bouw/matchcut.spec --noconfirm` and then Inno Setup with `bouw/installatie.iss`.
 
-Gebruikte onderdelen en hun licenties staan in [LICENTIES.md](LICENTIES.md).
+Components used and their licences are in [THIRD-PARTY.md](THIRD-PARTY.md).

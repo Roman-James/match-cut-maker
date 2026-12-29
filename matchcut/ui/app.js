@@ -8,7 +8,7 @@ let items = { items: [], pending: 0, skipped: {}, dropped: [], groups: [] }, cur
 // Verbinding -----------------------------------------------------------------------------
 const send = (what, v, more) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ do: what, v, ...more }));
 const on = {
-  live(d) { Object.assign(live, d); showLive(); },
+  live(d) { Object.assign(live, d); if (d.lang) speak(d.lang); showLive(); if (d.lang) trim(); },
   items(d) { items = d; showItems(); },
   sequence(d) {
     seq.size = d.size; seq.list = d.list; seq.at = new Map(d.list.map((s, i) => [s.id, i]));
@@ -32,7 +32,7 @@ document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => tab(b
 
 // Beelden --------------------------------------------------------------------------------
 const tiles = new Map(), sections = new Map(), opened = new Set();
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => tr(`${n} ${n === 1 ? one : many}`);
 function section(key) {
   let s = sections.get(key);
   if (s) return s;
@@ -53,7 +53,7 @@ function trim() {                       // dichte groepen tonen één rij, zodat
     const all = [...s.wrap.children], open = sections.size === 1 || opened.has(key);
     all.forEach((b, i) => { b.hidden = !open && i >= cols; });
     s.more.hidden = sections.size === 1 || all.length <= cols;
-    s.more.textContent = open ? 'Toon één rij' : `Toon alle ${all.length}`;
+    s.more.textContent = tr(open ? 'Toon één rij' : `Toon alle ${all.length}`);
   }
 }
 function showItems() {
@@ -71,11 +71,11 @@ function showItems() {
     if (state === 'klaar' && t.state !== 'klaar') t.b.firstChild.replaceWith(el('img', { src: img(id, 't'), alt: '', loading: 'lazy', width: 160, height: 120 }));
     t.state = state; t.on = isOn; t.match = match; t.clear = clear;
     const done = state === 'klaar', misfit = isOn && done && out.has(id);
-    t.pct.textContent = !done ? '' : !clear ? 'onduidelijk' : match == null ? '' : `${match}%`;
-    t.word.textContent = !done ? 'wacht' : misfit ? 'kan niet' : isOn ? 'aan' : 'uit';
+    t.pct.textContent = !done ? '' : !clear ? tr('onduidelijk') : match == null ? '' : `${match}%`;
+    t.word.textContent = tr(!done ? 'wacht' : misfit ? 'kan niet' : isOn ? 'aan' : 'uit');
     t.b.setAttribute('aria-pressed', isOn && !misfit && done);
     t.b.classList.toggle('out', misfit);
-    t.b.title = misfit ? live.mirror ? 'Dit beeld kan niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : !done ? '' : !clear ? 'De app kon hier geen duidelijke vorm in vinden.' : match == null ? '' : `De vorm is voor ${match}% gelijk aan het voorbeeld van de groep.`;
+    t.b.title = tr(misfit ? live.mirror ? 'Dit beeld kan niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : !done ? '' : !clear ? 'De app kon hier geen duidelijke vorm in vinden.' : match == null ? '' : `De vorm is voor ${match}% gelijk aan het voorbeeld van de groep.`);
     if (done) ready++;
     if (isOn && done) chosen++;
   }
@@ -85,20 +85,20 @@ function showItems() {
   groups.forEach((g, n) => {
     const ids = g.ids.filter((id) => seen.has(id)).sort((x, y) => out.has(x) - out.has(y));   // wat niet in beeld kan achteraan
     ids.forEach((id) => left.delete(id));
-    if (ids.length) plan.push({ key: g.id, g, ids, title: `Groep ${n + 1}${g.word && `, ${g.word}`}` });
+    if (ids.length) plan.push({ key: g.id, g, ids, title: tr(`Groep ${n + 1}${g.word && `, ${g.word}`}`) });
   });
   const busy = [...left].filter((id) => tiles.get(id).state !== 'klaar'), loose = [...left].filter((id) => tiles.get(id).state === 'klaar').sort((x, y) => (tiles.get(y).clear - tiles.get(x).clear) || (tiles.get(y).match - tiles.get(x).match));
-  if (loose.length) plan.push({ key: 'los', ids: loose, title: pending ? 'Nog niet ingedeeld' : 'Past niet goed' });
-  if (busy.length) plan.push({ key: 'bezig', ids: busy, title: 'Wordt bekeken' });
+  if (loose.length) plan.push({ key: 'los', ids: loose, title: tr(pending ? 'Nog niet ingedeeld' : 'Past niet goed') });
+  if (busy.length) plan.push({ key: 'bezig', ids: busy, title: tr('Wordt bekeken') });
   const keys = plan.map((q) => q.key), focus = document.activeElement?.closest?.('.pick,.group'), top = grid.scrollTop;
   let moved = false;
   for (const [key, s] of sections) if (!keys.includes(key)) { s.b.remove(); sections.delete(key); moved = true; }
   for (const q of plan) {
     const s = section(q.key), ids = q.ids.join(), n = q.ids.filter((id) => tiles.get(id).on && !out.has(id)).length;
     s.title.textContent = q.title;
-    s.info.textContent = `${plural(q.ids.length, 'beeld', 'beelden')}, ${n} aan` + (q.key === 'los' && !pending ? '. Klik op een beeld om het toch te gebruiken.' : '');
+    s.info.textContent = `${plural(q.ids.length, 'beeld', 'beelden')}, ${tr(`${n} aan`)}` + (q.key === 'los' && !pending ? `. ${tr('Klik op een beeld om het toch te gebruiken.')}` : '');
     s.box.hidden = !q.g; s.shape.style.display = q.g ? '' : 'none';
-    if (q.g) { s.box.checked = q.g.on; s.box.disabled = !!pending; s.box.setAttribute('aria-label', `${q.title} gebruiken`); s.path.setAttribute('points', q.g.outline.join(' ')); }
+    if (q.g) { s.box.checked = q.g.on; s.box.disabled = !!pending; s.box.setAttribute('aria-label', `${q.title}, ${tr('gebruiken')}`); s.path.setAttribute('points', q.g.outline.join(' ')); }
     s.b.classList.toggle('off', q.g ? !q.g.on : true);
     if (s.ids !== ids) { s.wrap.replaceChildren(...q.ids.map((id) => tiles.get(id).b)); s.ids = ids; moved = true; }
   }
@@ -108,24 +108,25 @@ function showItems() {
     trim(); grid.scrollTop = top;
     if (focus?.isConnected && focus !== document.activeElement && focus.matches('.pick')) focus.focus({ preventScroll: true });
   }
-  $('limitX').textContent = pending || !ready ? 'Beelden met dezelfde vorm komen bij elkaar te staan.'
-    : !groups.length ? 'Geen groepen bij deze stand. Zet de schuif losser.'
-      : `${plural(groups.length, 'groep', 'groepen')}. ${loose.length ? `${plural(loose.length, 'beeld past', 'beelden passen')} niet goed en ${loose.length === 1 ? 'staat' : 'staan'} uit.` : 'Alle beelden passen.'}`;
+  $('limitX').textContent = pending || !ready ? tr('Beelden met dezelfde vorm komen bij elkaar te staan.')
+    : !groups.length ? tr('Geen groepen bij deze stand. Zet de schuif losser.')
+      : `${plural(groups.length, 'groep', 'groepen')}. ${loose.length ? plural(loose.length, 'beeld past niet goed en staat uit.', 'beelden passen niet goed en staan uit.') : tr('Alle beelden passen.')}`;
   const total = items.items.length, fits = chosen - out.size;
   $('empty').hidden = total > 0;
   $('busy').hidden = !pending;
   if (pending) {
-    $('busy').querySelector('span').textContent = `Vormen zoeken: ${ready} van ${total}`;
+    $('busy').querySelector('span').textContent = tr(`Vormen zoeken: ${ready} van ${total}`);
     $('busy').querySelector('i').style.width = `${total ? 100 * ready / total : 0}%`;
   }
-  $('count').innerHTML = `<b>${chosen}</b> van ${plural(total, 'beeld', 'beelden')} gekozen`;
-  const why = [skipped.dubbel && `${skipped.dubbel} dubbel`, skipped.klein && `${skipped.klein} te klein`, skipped.fout && `${skipped.fout} onleesbaar`].filter(Boolean);
-  $('skipped').textContent = why.length ? `Overgeslagen: ${why.join(', ')}.` : '';
+  $('count').textContent = tr(`${chosen} van ${total} beelden gekozen`);
+  const why = ['dubbel', 'te klein', 'onleesbaar'].map((w, i) => { const n = skipped[['dubbel', 'klein', 'fout'][i]]; return n && tr(`${n} ${w}`); }).filter(Boolean);
+  $('skipped').textContent = why.length ? `${tr('Overgeslagen:')} ${why.join(', ')}.` : '';
   const m = $('misfit'); m.hidden = pending || !out.size;
   if (!m.hidden) {
-    m.replaceChildren(`${plural(out.size, 'gekozen beeld kan', 'gekozen beelden kunnen')} niet ${live.mirror ? 'in dit formaat, ook niet met gespiegelde randen' : 'zonder zwarte randen'}. `);
-    if (!live.mirror) m.append(el('button', { type: 'button', className: 'link', textContent: 'Randen spiegelen', onclick: () => send('mirror', true) }));
+    m.replaceChildren(`${live.mirror ? plural(out.size, 'gekozen beeld kan niet in dit formaat, ook niet met gespiegelde randen.', 'gekozen beelden kunnen niet in dit formaat, ook niet met gespiegelde randen.') : plural(out.size, 'gekozen beeld kan niet zonder zwarte randen.', 'gekozen beelden kunnen niet zonder zwarte randen.')} `);
+    if (!live.mirror) m.append(el('button', { type: 'button', className: 'link', textContent: tr('Randen spiegelen'), onclick: () => send('mirror', true) }));
   }
+  showNoimg();
   $('make').disabled = pending || fits < 2;
   for (const id of ['none', 'clear']) $(id).disabled = !total;
   for (const id of ['all', 'best']) $(id).disabled = pending || !groups.length;
@@ -142,44 +143,74 @@ for (const [n, f] of [['dragover', true], ['dragleave', false], ['drop', false]]
 // Live bediening ---------------------------------------------------------------------------
 function showLive() {
   const l = live, set = (id, v) => { if (document.activeElement !== $(id) || !dragging) $(id).value = v; };
-  set('tempo', l.tempo); set('align', l.align); set('balance', l.balance); set('dim', l.dim); set('limit', l.limit); $('size').value = l.size;
+  set('tempo', l.tempo); set('align', l.align); set('balance', l.balance); set('dim', l.dim); set('limit', l.limit);
   labels();
   $('mirror').checked = l.mirror; $('share').checked = l.share; $('window').checked = l.window;
-  $('mirrorL').textContent = l.mirror ? 'Aan. Lege randen worden gevuld met het gespiegelde beeld.' : 'Uit. Beelden die zwarte randen zouden geven, vallen af.';
+  $('mirrorL').textContent = tr(l.mirror ? 'Aan. Lege randen worden gevuld met het gespiegelde beeld.' : 'Uit. Beelden die zwarte randen zouden geven, vallen af.');
   $('shareN').textContent = l.share_name;
-  $('shareL').textContent = l.share_error ? `${l.share_name} werkt niet: ${l.share_error}` : l.share ? 'Zendt uit als MatchCut. Kies die naam in TouchDesigner of Resolume.' : 'Uit. Andere programma’s ontvangen nu geen beeld.';
+  $('shareL').textContent = l.share_error ? `${l.share_name} ${tr('werkt niet:')} ${tr(l.share_error)}` : tr(l.share ? 'Zendt uit als MatchCut. Kies die naam in TouchDesigner of Resolume.' : 'Uit. Andere programma’s ontvangen nu geen beeld.');
   $('shareL').className = l.share_error ? 'warn' : 'grey';
-  $('play').textContent = l.play ? 'Pauze' : 'Afspelen';
-  $('rec').setAttribute('aria-pressed', !!l.recording); $('rec').lastChild.textContent = l.recording ? 'Stop en bewaar video' : 'Video opnemen';
-  $('rec').disabled = l.saving; $('size').disabled = l.recording || l.saving;
+  $('play').textContent = tr(l.play ? 'Pauze' : 'Afspelen');
+  $('rec').setAttribute('aria-pressed', !!l.recording); $('rec').lastChild.textContent = tr(l.recording ? 'Stop en bewaar video' : 'Video opnemen');
+  $('rec').disabled = l.saving; for (const id of ['size', 'ownW', 'ownH', 'ownGo']) $(id).disabled = l.recording || l.saving;
   const r = $('recL'); r.className = l.record_error ? 'warn' : '';
-  r.replaceChildren(l.record_error ? `Opnemen mislukt: ${l.record_error}` : l.saving ? 'Video bewaren...' : '');
-  if (l.saved && !l.record_error) r.append(`Bewaard als ${l.saved.split(/[\\/]/).pop()}. `, el('button', { type: 'button', className: 'link', textContent: 'Toon in map', onclick: () => send('reveal') }));
-  $('webgo').textContent = l.web ? 'Stoppen' : 'Beelden ophalen';
-  const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = l.web || l.web_error || ''; w.className = l.web ? '' : 'warn';
-  $('fatal').hidden = !l.fatal; $('fatal').textContent = l.fatal || '';
-  $('full').textContent = l.full ? 'Venster (F11)' : 'Volledig scherm (F11)';
+  r.replaceChildren(l.record_error ? `${tr('Opnemen mislukt:')} ${tr(l.record_error)}` : l.saving ? tr('Video bewaren...') : '');
+  if (l.saved && !l.record_error) r.append(`${tr('Bewaard als')} ${l.saved.split(/[\\/]/).pop()}. `, el('button', { type: 'button', className: 'link', textContent: tr('Toon in map'), onclick: () => send('reveal') }));
+  $('webgo').textContent = tr(l.web ? 'Stoppen' : 'Beelden ophalen');
+  const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = tr(l.web || l.web_error || ''); w.className = l.web ? '' : 'warn';
+  $('fatal').hidden = !l.fatal; $('fatal').textContent = tr(l.fatal || '');
+  $('full').textContent = tr(l.full ? 'Venster (F11)' : 'Volledig scherm (F11)');
+  $('dark').textContent = tr(l.dark ? 'Witte versie' : 'Zwarte versie'); document.documentElement.classList.toggle('donker', !!l.dark);
+  showSizes();
   if (items.items.length) showItems();
   draw();
+}
+// Formaten, met waar ze meestal voor gebruikt worden
+const SIZES = {
+  Breedbeeld: [[1280, 720, 'HD, oudere laptop'], [1920, 1080, 'Resolume, YouTube'], [2560, 1440, 'QHD-monitor'], [3840, 2160, '4K-scherm, YouTube'], [4096, 2160, 'bioscoop, DCI 4K']],
+  'Beamer en 4:3': [[1024, 768, 'oude beamer, XGA'], [1280, 800, 'beamer, WXGA'], [1440, 1080, 'oude tv, 4:3'], [1920, 1200, 'grote beamer, WUXGA']],
+  'Extra breed': [[2560, 1080, 'ultrawide monitor'], [3840, 1080, '2 beamers, led-wand'], [5760, 1080, '3 beamers, led-wand']],
+  'Staand en vierkant': [[1080, 1920, 'Reels, TikTok'], [1080, 1350, 'Instagram-post'], [1080, 1080, 'Instagram, led-kubus']],
+};
+let own = false, sizesFor = '';
+function showSizes() {
+  const box = $('size'), [w, h] = live.size, key = `${w}x${h}`;
+  if (sizesFor !== live.lang) {
+    sizesFor = live.lang;
+    box.replaceChildren(...Object.entries(SIZES).map(([name, list]) => el('optgroup', { label: tr(name) }, ...list.map(([a, b, use]) => el('option', { value: `${a}x${b}`, textContent: `${a} x ${b} (${tr(use)})` })))), el('option', { value: 'eigen', textContent: tr('Eigen formaat...') }));
+  }
+  const known = Object.values(SIZES).flat().some(([a, b]) => a === w && b === h);
+  if (!known) own = true;
+  box.value = own ? 'eigen' : key;
+  $('own').hidden = !own;
+  if (own && ![$('ownW'), $('ownH')].includes(document.activeElement)) { $('ownW').value = w; $('ownH').value = h; }
+  $('sizeL').textContent = own ? `${tr('Nu')} ${w} x ${h}. ${tr('Kies 240 tot 7680, in even getallen.')}` : tr('Altijd 60 beelden per seconde.');
 }
 let dragging = false;
 function labels() {
   const t = +$('tempo').value;
-  $('tempoL').textContent = `${plural(t, 'cut', 'cuts')} per seconde`;
+  $('tempoL').textContent = `${plural(t, 'cut per seconde', 'cuts per seconde')}`;
   $('alignL').textContent = `${$('align').value}%`;
   $('dimL').textContent = `${$('dim').value}%`; $('limitL').textContent = `${$('limit').value}%`;
   const b = +$('balance').value;
-  $('balanceL').textContent = b < 35 ? 'vorm' : b > 65 ? 'compositie' : 'allebei';
-  $('balanceX').textContent = b < 35 ? 'Na elk beeld komt het beeld met de meest gelijke omtrek, zoals rond na rond.'
+  $('balanceL').textContent = tr(b < 35 ? 'vorm' : b > 65 ? 'compositie' : 'allebei');
+  $('balanceX').textContent = tr(b < 35 ? 'Na elk beeld komt het beeld met de meest gelijke omtrek, zoals rond na rond.'
     : b > 65 ? 'Na elk beeld komt het beeld met licht, donker en lijnen op dezelfde plek.'
-      : 'Omtrek en de verdeling van licht, donker en lijnen tellen allebei mee.';
+      : 'Omtrek en de verdeling van licht, donker en lijnen tellen allebei mee.');
 }
 for (const id of ['tempo', 'align', 'dim', 'limit', 'balance']) {
   $(id).onpointerdown = () => { dragging = true; }; $(id).onpointerup = () => { dragging = false; };
   $(id).oninput = () => { live[id] = +$(id).value; labels(); send(id, live[id]); draw(); };
 }
 for (const id of ['mirror', 'share', 'window']) $(id).onchange = () => send(id, $(id).checked);
-$('size').onchange = () => send('size', +$('size').value);
+$('size').onchange = () => {
+  own = $('size').value === 'eigen';
+  if (own) { [$('ownW').value, $('ownH').value] = live.size; showSizes(); $('ownW').select(); } else send('size', $('size').value.split('x').map(Number));
+};
+$('ownGo').onclick = () => { const v = [+$('ownW').value, +$('ownH').value]; if (v[0] && v[1]) send('size', v); };
+for (const id of ['ownW', 'ownH']) $(id).onkeydown = (e) => { if (e.key === 'Enter') $('ownGo').click(); };
+$('dark').onclick = () => send('dark', !live.dark);
+$('lang').onclick = () => send('lang', live.lang === 'en' ? 'nl' : 'en');
 $('play').onclick = () => send('play', !live.play);
 $('prev').onclick = () => send('step', -1);
 $('next').onclick = () => send('step', 1);
@@ -189,7 +220,7 @@ $('full').onclick = () => send('fullscreen');
 document.addEventListener('keydown', (e) => {
   if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) send('fullscreen'); return; }
   if (e.key === 'Escape' && live.full) { send('fullscreen', false); return; }
-  const typing = e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type === 'text');
+  const typing = e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && /^(text|number)$/.test(e.target.type));
   if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === '1' || e.key === '2')) { tab(e.key === '1' ? 'beelden' : 'live'); return; }
   if ($('live').hidden || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|BUTTON)$/.test(e.target.tagName)) return;
   if (e.key === ' ') { e.preventDefault(); send('play', !live.play); }
@@ -215,9 +246,16 @@ function showStrip() {
   const focus = document.activeElement?.dataset?.id;
   box.replaceChildren(...seq.list.map((s) => rows.get(s.id)));
   if (focus && rows.has(focus)) rows.get(focus).focus();
-  $('noimg').hidden = seq.list.length > 0;
+  showNoimg();
   for (const id of ['play', 'prev', 'next']) $(id).disabled = seq.list.length < 2;
   mark();
+}
+function showNoimg() {                   // leg uit waarom er niets te zien is
+  const p = $('noimg'), chosen = items.items.some((i) => i[2]), mirror = chosen && items.dropped.length && !live.mirror;
+  p.hidden = seq.list.length > 0;
+  const say = el('span', { textContent: tr(mirror ? 'Geen enkel beeld vult dit formaat zonder zwarte randen.' : chosen && items.dropped.length ? 'Geen enkel beeld kan in dit formaat.' : 'Kies eerst beelden op het scherm Beelden.') });
+  if (mirror) say.append(el('br'), el('button', { type: 'button', className: 'link', style: 'color:#ff9a47', textContent: tr('Randen spiegelen'), onclick: () => send('mirror', true) }));
+  p.replaceChildren(say);
 }
 function mark() {
   for (const [id, b] of rows) if ((b.getAttribute('aria-pressed') === 'true') !== (id === current)) b.setAttribute('aria-pressed', id === current);

@@ -125,7 +125,8 @@ def composition_similarity(shapes: list[Shape], poses: list[np.ndarray], W: int,
     for s, m in zip(shapes, poses):
         k = s.gray.shape[1] / s.w
         big = m.copy() * k
-        big[:, :2] *= W / (gw * 4)
+        big[:, 0] *= W / (gw * 4)
+        big[:, 1] *= H / (gh * 4)
         g = cv2.warpAffine(s.gray, big, (gw * 4, gh * 4), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
         l = cv2.resize(g, (gw // 2, gh // 2), interpolation=cv2.INTER_AREA).ravel()
         lum.append((l - l.mean()) / (l.std() * np.sqrt(l.size) + 1e-3))
