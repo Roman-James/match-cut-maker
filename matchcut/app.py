@@ -30,7 +30,7 @@ class App:
         self.token = secrets.token_urlsafe(24)
         self.loop = asyncio.new_event_loop()
         self.sockets: set = set()
-        self.live = {"play": False, "tempo": 2, "align": 100, "balance": 20, "size": 0, "mirror": False,
+        self.live = {"play": False, "tempo": 2, "align": 100, "dim": 0, "limit": 75, "balance": 20, "size": 0, "mirror": False,
                      "share": False, "share_error": None, "window": False, "recording": False, "saving": False,
                      "saved": None, "record_error": None, "current": None, "web": None, "web_error": None,
                      "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False}
@@ -41,6 +41,10 @@ class App:
         self.sim_ids: list[str] = []
         self.was_max = False
         self.sim = None
+        self.sim_lock = threading.Lock()
+        self.groups: list[dict] = []
+        self.match: dict[str, int] = {}    # hoeveel procent elk beeld op zijn voorbeeld lijkt
+        self.wanted: set[str] | None = None    # beelden uit de gekozen groepen; None is steeds de grootste groep
         self.web_round = 0
         self.dirty = threading.Event()
         self.items_dirty = threading.Event()
@@ -123,8 +127,8 @@ class App:
     def items(self):
         lib = self.library
         with lib.lock:
-            return {"items": [[i.id, i.name, i.on, i.state] for i in lib.items.values()], "pending": lib.pending,
-                    "skipped": lib.skipped, "dropped": self.dropped}
+            return {"items": [[i.id, i.name, i.on, i.state, self.match.get(i.id), bool(i.shape and i.shape.clear)] for i in lib.items.values()], "pending": lib.pending,
+                    "skipped": lib.skipped, "dropped": self.dropped, "groups": self.groups}
 
     def fullscreen(self, on):
         """Een gemaximaliseerd venster eerst herstellen, anders is het na volledig scherm zijn gewone maat kwijt."""
@@ -145,6 +149,7 @@ class App:
                 continue
             self.set(arranging=True)
             try:
+                self.regroup()
                 self.arrange()
             except Exception:
                 import traceback
@@ -153,9 +158,38 @@ class App:
 
     def similarity(self, items):
         ids = [i.id for i in items]
-        if ids != self.sim_ids:
-            self.sim, self.sim_ids = shapes.shape_similarity([i.shape for i in items]) if items else None, ids
-        return self.sim
+        with self.sim_lock:
+            if ids != self.sim_ids:
+                self.sim, self.sim_ids = shapes.shape_similarity([i.shape for i in items]) if items else None, ids
+            return self.sim
+
+    def regroup(self):
+        """Verdeel de beelden in vormgroepen en zet aan wat bij een gekozen groep hoort."""
+        ready = self.library.ready()
+        if not ready:
+            self.groups, self.match = [], {}
+            return
+        sim = self.similarity(ready)
+        found = shapes.groups(sim, np.array([i.shape.clear for i in ready]), self.live["limit"] / 100)
+        heads = [h for h, _ in found]
+        group, match, on = [], {}, set()
+        for n, (h, members) in enumerate(found):
+            ids = [ready[m].id for m in members]
+            if self.wanted is None:
+                chosen = n == 0
+            else:
+                chosen = 2 * len(self.wanted.intersection(ids)) >= len(ids)
+            on |= set(ids) if chosen else set()
+            match |= {ready[m].id: int(100 * sim[m, h]) for m in members}
+            o = np.array(ready[h].outline)
+            o = (o - (o.min(0) + o.max(0)) / 2) / np.ptp(o, axis=0).max() * 100
+            group.append({"id": ready[h].id, "ids": ids, "on": chosen, "word": shapes.describe(ready[h].shape), "outline": np.round(o, 1).tolist()})
+        for m, i in enumerate(ready):
+            if i.id not in match and heads:
+                match[i.id] = int(100 * sim[m, heads].max())
+            i.on = i.id in on if i.pick is None else i.pick
+        self.groups, self.match = group, match
+        self.items_dirty.set()
 
     def arrange(self):
         ready = self.library.ready()
@@ -169,7 +203,7 @@ class App:
         self.dropped = r["dropped"]
         self.sequence = [{"id": id, "name": by[id].name, "w": by[id].w, "h": by[id].h, "exact": r["poses"][id].tolist(),
                           "origin": shapes.cover(by[id].shape, W, H).tolist(), "outline": by[id].outline} for id in r["order"]]
-        self.to_engine(size=(W, H), sequence=[{k: v for k, v in s.items() if k not in ("outline", "name")} | {"path": str(by[s["id"]].path)} for s in self.sequence])
+        self.to_engine(size=(W, H), sequence=[{k: v for k, v in s.items() if k not in ("outline", "name")} | {"path": str(by[s["id"]].path), "glow": str(library.CACHE / f"{s['id']}_m.png")} for s in self.sequence])
         self.push("sequence", self.seq())
         self.items_dirty.set()
 
@@ -192,6 +226,12 @@ class App:
         elif do == "align":
             self.live["align"] = min(100, max(0, int(v)))
             self.to_engine(align=self.live["align"] / 100)
+        elif do == "dim":
+            self.live["dim"] = min(100, max(0, int(v)))
+            self.to_engine(dim=self.live["dim"] / 100)
+        elif do == "limit":
+            self.live["limit"] = min(95, max(50, int(v)))
+            self.changed_choice()
         elif do == "balance":
             self.live["balance"], self.manual = min(100, max(0, int(v))), None
             self.dirty.set()
@@ -226,20 +266,23 @@ class App:
             subprocess.Popen(["explorer", "/select,", os.path.normpath(f)] if sys.platform == "win32" else ["open", "-R", f])
         elif do == "on":
             with lib.lock:
-                for id in c["ids"]:
-                    if id in lib.items:
-                        lib.items[id].on = bool(v)
+                if c["id"] in lib.items:
+                    lib.items[c["id"]].pick = bool(v)
             self.changed_choice()
+        elif do == "group":
+            ids = next((set(g["ids"]) for g in self.groups if g["id"] == c["id"]), set())
+            on = set().union(*(g["ids"] for g in self.groups if g["on"]))
+            self.wanted = on | ids if v else on - ids
+            self.changed_choice(ids)
         elif do == "best":
-            ready = lib.ready()
-            if ready and not lib.pending:
-                best = set(shapes.best_group(self.similarity(ready), np.array([i.shape.clear for i in ready])))
-                for n, i in enumerate(ready):
-                    i.on = n in best
-                self.changed_choice()
+            self.wanted = None
+            self.changed_choice(lib.items)
+        elif do == "all":
+            self.wanted = {id for g in self.groups for id in g["ids"]} if v else set()
+            self.changed_choice(lib.items)
         elif do == "clear":
             self.web_round += 1
-            self.manual = None
+            self.manual = self.wanted = None
             self.set(web=None, web_error=None)
             lib.clear()
         elif do == "fullscreen" and self.window:
@@ -256,8 +299,14 @@ class App:
             self.web_round += 1
             self.set(web=None)
 
-    def changed_choice(self):
-        self.items_dirty.set()
+    def changed_choice(self, forget=()):
+        """Pas een keuze meteen toe. Van beelden in `forget` vervalt de losse keuze."""
+        with self.library.lock:
+            for id in forget:
+                if id in self.library.items:
+                    self.library.items[id].pick = None
+        if not self.library.pending:
+            self.regroup()
         self.dirty.set()
 
     def pick_folder(self):
@@ -324,8 +373,8 @@ class App:
 
         async def image(req):
             id, kind = req.match_info["id"], req.match_info["kind"]
-            f = library.CACHE / f"{id}_{kind}.jpg"
-            if id not in self.library.items or kind not in "tp" or not f.exists():
+            f = library.CACHE / f"{id}_{kind}.{'png' if kind == 'm' else 'jpg'}"
+            if id not in self.library.items or kind not in ("t", "p", "m") or not f.exists():
                 raise web.HTTPNotFound()
             r = web.FileResponse(f)
             r.headers["Cache-Control"] = "max-age=86400"

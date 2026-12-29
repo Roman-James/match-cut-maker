@@ -26,7 +26,8 @@ class Item:
     id: str
     path: Path
     name: str
-    on: bool = True
+    on: bool = False
+    pick: bool | None = None           # eigen keuze voor dit ene beeld, gaat voor de groep
     state: str = "wacht"               # wacht, klaar, fout
     note: str = ""
     w: int = 0
@@ -125,6 +126,10 @@ class Library:
 
     def _finish(self, it, mask, gray, clear):
         it.shape = shapes.make_shape(it.id, it.w, it.h, mask, gray, clear)
+        glow = CACHE / f"{it.id}_m.png"
+        if not glow.exists():          # zwart met doorzichtigheid, zodat de UI het zo over de foto kan leggen
+            h = shapes.halo(mask)
+            glow.write_bytes(cv2.imencode(".png", np.dstack([np.zeros((*h.shape, 3), np.uint8), 255 - h]))[1].tobytes())
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         c = cv2.approxPolyDP(max(contours, key=cv2.contourArea), 0.6, True)[:, 0].astype(float) + 0.5
         it.outline = np.round(c * [it.w / mask.shape[1], it.h / mask.shape[0]], 1).tolist()

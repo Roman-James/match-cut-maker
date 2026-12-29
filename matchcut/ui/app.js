@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const img = (id, kind) => `img/${id}/${kind}`;
 const live = {}, seq = { size: [1440, 1080], list: [], at: new Map() };
-let items = { items: [], pending: 0, skipped: {}, dropped: [] }, current = null, ws, held = null;
+let items = { items: [], pending: 0, skipped: {}, dropped: [], groups: [] }, current = null, ws, held = null;
 
 // Verbinding -----------------------------------------------------------------------------
 const send = (what, v, more) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ do: what, v, ...more }));
@@ -26,36 +26,91 @@ function connect() {
 function tab(name) {
   for (const b of document.querySelectorAll('nav button')) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   $('beelden').hidden = name !== 'beelden'; $('live').hidden = name !== 'live';
-  if (name === 'live') { fitCanvas(); draw(); mark(); }
+  if (name === 'live') { fitCanvas(); draw(); mark(); } else trim();
 }
 document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => tab(b.dataset.tab); });
 
 // Beelden --------------------------------------------------------------------------------
-const tiles = new Map();
+const tiles = new Map(), sections = new Map(), opened = new Set();
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function section(key) {
+  let s = sections.get(key);
+  if (s) return s;
+  const box = el('input', { type: 'checkbox' }), title = el('h3'), info = el('span', { className: 'grey' }), more = el('button', { type: 'button', className: 'link' }), wrap = el('div', { className: 'tiles' });
+  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  shape.setAttribute('viewBox', '-52 -52 104 104'); shape.setAttribute('aria-hidden', 'true'); shape.append(path);
+  s = { box, title, info, more, wrap, shape, path, ids: '', b: el('section', {}, el('div', { className: 'group' }, el('label', { className: 'check' }, box, shape, title), info, more), wrap) };
+  box.onchange = () => send('group', box.checked, { id: key });
+  more.onclick = () => { opened.has(key) ? opened.delete(key) : opened.add(key); trim(); };
+  sections.set(key, s);
+  return s;
+}
+function trim() {                       // dichte groepen tonen één rij, zodat je alle groepen in één blik ziet
+  const first = sections.values().next().value;
+  if (!first || $('beelden').hidden) return;
+  const cols = getComputedStyle(first.wrap).gridTemplateColumns.split(' ').length;
+  for (const [key, s] of sections) {
+    const all = [...s.wrap.children], open = sections.size === 1 || opened.has(key);
+    all.forEach((b, i) => { b.hidden = !open && i >= cols; });
+    s.more.hidden = sections.size === 1 || all.length <= cols;
+    s.more.textContent = open ? 'Toon één rij' : `Toon alle ${all.length}`;
+  }
+}
 function showItems() {
-  const { pending, skipped } = items, out = new Set(items.dropped), grid = $('grid'), seen = new Set();
+  const { pending, skipped, groups } = items, out = new Set(items.dropped), grid = $('grid'), seen = new Set();
   let chosen = 0, ready = 0;
-  for (const [id, name, isOn, state] of items.items) {
+  for (const [id, name, isOn, state, match, clear] of items.items) {
     seen.add(id);
     let t = tiles.get(id);
     if (!t) {
-      const label = el('span', { textContent: name, title: name }), word = el('b');
-      t = { b: el('button', { type: 'button', className: 'pick' }, el('div', { className: 'wait' }), el('span', {}, label, word)), word };
-      t.b.onclick = () => { if (t.state === 'klaar') send('on', !t.on, { ids: [id] }); };
-      tiles.set(id, t); grid.append(t.b);
+      const label = el('span', { textContent: name, title: name }), pct = el('i'), word = el('b');
+      t = { b: el('button', { type: 'button', className: 'pick' }, el('div', { className: 'wait' }), el('span', {}, label, pct, word)), word, pct };
+      t.b.onclick = () => { if (t.state === 'klaar') send('on', !t.on, { id }); };
+      tiles.set(id, t);
     }
     if (state === 'klaar' && t.state !== 'klaar') t.b.firstChild.replaceWith(el('img', { src: img(id, 't'), alt: '', loading: 'lazy', width: 160, height: 120 }));
-    t.state = state; t.on = isOn;
-    const misfit = isOn && state === 'klaar' && out.has(id);
-    t.word.textContent = state !== 'klaar' ? 'wacht' : misfit ? 'past niet' : isOn ? 'aan' : 'uit';
-    t.b.setAttribute('aria-pressed', isOn && !misfit && state === 'klaar');
+    t.state = state; t.on = isOn; t.match = match; t.clear = clear;
+    const done = state === 'klaar', misfit = isOn && done && out.has(id);
+    t.pct.textContent = !done ? '' : !clear ? 'onduidelijk' : match == null ? '' : `${match}%`;
+    t.word.textContent = !done ? 'wacht' : misfit ? 'kan niet' : isOn ? 'aan' : 'uit';
+    t.b.setAttribute('aria-pressed', isOn && !misfit && done);
     t.b.classList.toggle('out', misfit);
-    t.b.title = misfit ? live.mirror ? 'Dit beeld past niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : '';
-    if (state === 'klaar') ready++;
-    if (isOn && state === 'klaar') chosen++;
+    t.b.title = misfit ? live.mirror ? 'Dit beeld kan niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : !done ? '' : !clear ? 'De app kon hier geen duidelijke vorm in vinden.' : match == null ? '' : `De vorm is voor ${match}% gelijk aan het voorbeeld van de groep.`;
+    if (done) ready++;
+    if (isOn && done) chosen++;
   }
   for (const [id, t] of tiles) if (!seen.has(id)) { t.b.remove(); tiles.delete(id); }
+
+  const left = new Set(seen), plan = [];
+  groups.forEach((g, n) => {
+    const ids = g.ids.filter((id) => seen.has(id)).sort((x, y) => out.has(x) - out.has(y));   // wat niet in beeld kan achteraan
+    ids.forEach((id) => left.delete(id));
+    if (ids.length) plan.push({ key: g.id, g, ids, title: `Groep ${n + 1}${g.word && `, ${g.word}`}` });
+  });
+  const busy = [...left].filter((id) => tiles.get(id).state !== 'klaar'), loose = [...left].filter((id) => tiles.get(id).state === 'klaar').sort((x, y) => (tiles.get(y).clear - tiles.get(x).clear) || (tiles.get(y).match - tiles.get(x).match));
+  if (loose.length) plan.push({ key: 'los', ids: loose, title: pending ? 'Nog niet ingedeeld' : 'Past niet goed' });
+  if (busy.length) plan.push({ key: 'bezig', ids: busy, title: 'Wordt bekeken' });
+  const keys = plan.map((q) => q.key), focus = document.activeElement?.closest?.('.pick,.group'), top = grid.scrollTop;
+  let moved = false;
+  for (const [key, s] of sections) if (!keys.includes(key)) { s.b.remove(); sections.delete(key); moved = true; }
+  for (const q of plan) {
+    const s = section(q.key), ids = q.ids.join(), n = q.ids.filter((id) => tiles.get(id).on && !out.has(id)).length;
+    s.title.textContent = q.title;
+    s.info.textContent = `${plural(q.ids.length, 'beeld', 'beelden')}, ${n} aan` + (q.key === 'los' && !pending ? '. Klik op een beeld om het toch te gebruiken.' : '');
+    s.box.hidden = !q.g; s.shape.style.display = q.g ? '' : 'none';
+    if (q.g) { s.box.checked = q.g.on; s.box.disabled = !!pending; s.box.setAttribute('aria-label', `${q.title} gebruiken`); s.path.setAttribute('points', q.g.outline.join(' ')); }
+    s.b.classList.toggle('off', q.g ? !q.g.on : true);
+    if (s.ids !== ids) { s.wrap.replaceChildren(...q.ids.map((id) => tiles.get(id).b)); s.ids = ids; moved = true; }
+  }
+  if ([...grid.children].some((c, i) => c !== sections.get(keys[i])?.b) || grid.children.length !== keys.length) { grid.replaceChildren(...keys.map((k) => sections.get(k).b)); moved = true; }
+  if (moved) {
+    const order = keys.map((k) => [k, sections.get(k)]); sections.clear(); order.forEach(([k, s]) => sections.set(k, s));
+    trim(); grid.scrollTop = top;
+    if (focus?.isConnected && focus !== document.activeElement && focus.matches('.pick')) focus.focus({ preventScroll: true });
+  }
+  $('limitX').textContent = pending || !ready ? 'Beelden met dezelfde vorm komen bij elkaar te staan.'
+    : !groups.length ? 'Geen groepen bij deze stand. Zet de schuif losser.'
+      : `${plural(groups.length, 'groep', 'groepen')}. ${loose.length ? `${plural(loose.length, 'beeld past', 'beelden passen')} niet goed en ${loose.length === 1 ? 'staat' : 'staan'} uit.` : 'Alle beelden passen.'}`;
   const total = items.items.length, fits = chosen - out.size;
   $('empty').hidden = total > 0;
   $('busy').hidden = !pending;
@@ -68,16 +123,16 @@ function showItems() {
   $('skipped').textContent = why.length ? `Overgeslagen: ${why.join(', ')}.` : '';
   const m = $('misfit'); m.hidden = pending || !out.size;
   if (!m.hidden) {
-    m.replaceChildren(`${plural(out.size, 'gekozen beeld past', 'gekozen beelden passen')} niet ${live.mirror ? 'in dit formaat, ook niet met gespiegelde randen' : 'zonder zwarte randen'}. `);
+    m.replaceChildren(`${plural(out.size, 'gekozen beeld kan', 'gekozen beelden kunnen')} niet ${live.mirror ? 'in dit formaat, ook niet met gespiegelde randen' : 'zonder zwarte randen'}. `);
     if (!live.mirror) m.append(el('button', { type: 'button', className: 'link', textContent: 'Randen spiegelen', onclick: () => send('mirror', true) }));
   }
   $('make').disabled = pending || fits < 2;
-  for (const id of ['all', 'none', 'clear']) $(id).disabled = !total;
-  $('best').disabled = pending || !ready;
+  for (const id of ['none', 'clear']) $(id).disabled = !total;
+  for (const id of ['all', 'best']) $(id).disabled = pending || !groups.length;
 }
 $('folder').onclick = () => send('folder');
-$('all').onclick = () => send('on', true, { ids: items.items.map((i) => i[0]) });
-$('none').onclick = () => send('on', false, { ids: items.items.map((i) => i[0]) });
+$('all').onclick = () => send('all', true);
+$('none').onclick = () => send('all', false);
 $('best').onclick = () => send('best');
 $('clear').onclick = () => send('clear');
 $('make').onclick = () => { tab('live'); send('play', true); };
@@ -87,7 +142,7 @@ for (const [n, f] of [['dragover', true], ['dragleave', false], ['drop', false]]
 // Live bediening ---------------------------------------------------------------------------
 function showLive() {
   const l = live, set = (id, v) => { if (document.activeElement !== $(id) || !dragging) $(id).value = v; };
-  set('tempo', l.tempo); set('align', l.align); set('balance', l.balance); $('size').value = l.size;
+  set('tempo', l.tempo); set('align', l.align); set('balance', l.balance); set('dim', l.dim); set('limit', l.limit); $('size').value = l.size;
   labels();
   $('mirror').checked = l.mirror; $('share').checked = l.share; $('window').checked = l.window;
   $('mirrorL').textContent = l.mirror ? 'Aan. Lege randen worden gevuld met het gespiegelde beeld.' : 'Uit. Beelden die zwarte randen zouden geven, vallen af.';
@@ -112,13 +167,14 @@ function labels() {
   const t = +$('tempo').value;
   $('tempoL').textContent = `${plural(t, 'cut', 'cuts')} per seconde`;
   $('alignL').textContent = `${$('align').value}%`;
+  $('dimL').textContent = `${$('dim').value}%`; $('limitL').textContent = `${$('limit').value}%`;
   const b = +$('balance').value;
   $('balanceL').textContent = b < 35 ? 'vorm' : b > 65 ? 'compositie' : 'allebei';
   $('balanceX').textContent = b < 35 ? 'Na elk beeld komt het beeld met de meest gelijke omtrek, zoals rond na rond.'
     : b > 65 ? 'Na elk beeld komt het beeld met licht, donker en lijnen op dezelfde plek.'
       : 'Omtrek en de verdeling van licht, donker en lijnen tellen allebei mee.';
 }
-for (const id of ['tempo', 'align', 'balance']) {
+for (const id of ['tempo', 'align', 'dim', 'limit', 'balance']) {
   $(id).onpointerdown = () => { dragging = true; }; $(id).onpointerup = () => { dragging = false; };
   $(id).oninput = () => { live[id] = +$(id).value; labels(); send(id, live[id]); draw(); };
 }
@@ -221,19 +277,21 @@ function fitCanvas() {
   s.style.setProperty('--cols', cols);
   s.classList.toggle('wide', wide);
 }
-addEventListener('resize', () => { fitCanvas(); draw(); });
+addEventListener('resize', () => { fitCanvas(); draw(); trim(); });
 async function load(id) {
   if (bitmaps.has(id)) { const b = bitmaps.get(id); bitmaps.delete(id); bitmaps.set(id, b); return; }
   if (loading.has(id)) return;
   loading.add(id);
   try {
-    bitmaps.set(id, await createImageBitmap(await (await fetch(img(id, 'p'))).blob()));
+    const get = async (kind) => createImageBitmap(await (await fetch(img(id, kind))).blob());
+    const [photo, dark] = await Promise.all([get('p'), get('m')]);
+    bitmaps.set(id, { photo, dark });
     if (id === current) draw();
     const n = seq.list.length, at = seq.at.get(current) ?? 0;
     for (const old of bitmaps.keys()) {
       if (bitmaps.size <= 48) break;
       const i = seq.at.get(old);
-      if (i === undefined || (i - at + n) % n > 24) { bitmaps.get(old).close(); bitmaps.delete(old); }
+      if (i === undefined || (i - at + n) % n > 24) { const b = bitmaps.get(old); b.photo.close(); b.dark.close(); bitmaps.delete(old); }
     }
   } catch { /* beeld is intussen weg */ } finally { loading.delete(id); }
 }
@@ -253,10 +311,16 @@ function draw() {
   ctx.imageSmoothingQuality = 'high';
   if (live.mirror) {
     for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) if (i || j) {
-      ctx.save(); ctx.translate(i ? (i < 0 ? 0 : 2 * s.w) : 0, j ? (j < 0 ? 0 : 2 * s.h) : 0); ctx.scale(i ? -1 : 1, j ? -1 : 1); ctx.drawImage(b, 0, 0, s.w, s.h); ctx.restore();
+      ctx.save(); ctx.translate(i ? (i < 0 ? 0 : 2 * s.w) : 0, j ? (j < 0 ? 0 : 2 * s.h) : 0); ctx.scale(i ? -1 : 1, j ? -1 : 1); ctx.drawImage(b.photo, 0, 0, s.w, s.h); ctx.restore();
     }
   }
-  ctx.drawImage(b, 0, 0, s.w, s.h);
+  ctx.drawImage(b.photo, 0, 0, s.w, s.h);
+  if (live.dim) {                       // zelfde bewerking als in het live beeld: alles om de vorm donkerder
+    ctx.globalAlpha = live.dim / 100;
+    ctx.drawImage(b.dark, 0, 0, s.w, s.h);
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.rect(-2 * s.w, -2 * s.h, 5 * s.w, 5 * s.h); ctx.rect(0, 0, s.w, s.h); ctx.fill('evenodd');
+    ctx.globalAlpha = 1;
+  }
   if ($('outline').checked) {
     ctx.beginPath(); s.outline.forEach(([X, Y], i) => (i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y))); ctx.closePath();
     ctx.setTransform(1, 0, 0, 1, 0, 0);

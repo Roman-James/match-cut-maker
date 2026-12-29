@@ -50,3 +50,30 @@ def test_route_bezoekt_alles_een_keer_en_groepeert():
     t = S.tour(sim)
     assert sorted(t) == list(range(60))
     assert sum((t[i] // 20) != (t[i - 1] // 20) for i in range(60)) <= 4
+
+
+def bar(id, w, h):
+    mask = np.zeros((192, 256), np.uint8)
+    cv2.rectangle(mask, (128 - w, 96 - h), (128 + w, 96 + h), 1, -1)
+    return S.make_shape(id, 1600, 1200, mask, mask * 200, True)
+
+
+def test_groepen_scheiden_vormen_en_laten_buitenbeentjes_los():
+    mix = [disc(f"rond{i}", 1600, 1200, 800, 600, 200 + 20 * i) for i in range(5)] + [bar(f"balk{i}", 90, 18 + i) for i in range(4)] + [bar("los", 15, 80)]
+    sim, clear = S.shape_similarity(mix), np.ones(10, bool)
+    found = S.groups(sim, clear, 0.75)
+    assert [sorted(m) for _, m in found] == [[0, 1, 2, 3, 4], [5, 6, 7, 8]]
+    assert all(sim[h, i] >= 0.75 for h, m in found for i in m)
+    assert [S.describe(mix[h]) for h, _ in found] == ["rond", "liggend"] and S.describe(mix[9]) == "staand"
+    clear[:5] = False                    # zonder duidelijke vorm hoort een beeld nergens bij
+    assert [sorted(m) for _, m in S.groups(sim, clear, 0.75)] == [[5, 6, 7, 8]]
+    assert S.groups(np.eye(10), np.ones(10, bool), 0.75) == []
+
+
+def test_zacht_masker_laat_de_vorm_helder():
+    mask = np.zeros((200, 200), np.uint8)
+    cv2.circle(mask, (100, 100), 50, 1, -1)
+    m = S.halo(mask)
+    assert m[mask > 0].min() > 240 and m[0, 0] == 0
+    edge = m[100, 150:175].astype(int)
+    assert (np.diff(edge) <= 0).all() and ((edge > 20) & (edge < 235)).sum() >= 3

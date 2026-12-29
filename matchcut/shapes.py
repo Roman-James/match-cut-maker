@@ -269,12 +269,51 @@ def arrange(shapes: list[Shape], W: int, H: int, balance: float, order: list[str
             "scores": [float(sim[idx[i], idx[(i + 1) % n]]) for i in range(n)]}
 
 
-def best_group(sim: np.ndarray, clear: np.ndarray) -> list[int]:
-    """Grootste groep beelden die allemaal op hetzelfde voorbeeld lijken."""
-    s = np.where(clear[None] & clear[:, None], sim, 0)
-    for limit in (0.82, 0.75, 0.68, 0.6):
-        count = (s >= limit).sum(1)
-        if count.max(initial=0) >= min(6, len(sim)):
-            i = int(np.argmax(count + s.mean(1)))
-            return [int(j) for j in np.nonzero(s[i] >= limit)[0]]
-    return list(range(len(sim)))
+# Groepen -------------------------------------------------------------------------------------
+
+def groups(sim: np.ndarray, clear: np.ndarray, limit: float) -> list[tuple[int, list[int]]]:
+    """Verdeel beelden in groepen rond een voorbeeld waar alle leden minstens `limit` op lijken.
+
+    Geeft (voorbeeld, leden), de grootste groep eerst en het meest gelijkende lid vooraan. Wat nergens
+    bij past of geen duidelijke vorm heeft, zit in geen enkele groep.
+    """
+    n = len(sim)
+    least = 2 if n < 8 else 3
+    left = clear.copy()
+    heads = []
+    while left.sum() >= least:
+        near = (sim >= limit) & left[None] & left[:, None]
+        count = near.sum(1)
+        head = int(np.argmax(count + (sim * near).sum(1) / (count + 1)))
+        if count[head] < least:
+            break
+        heads.append(head)
+        left &= ~near[head]
+    while heads:                       # iedereen naar het voorbeeld waar hij het meest op lijkt
+        best = np.argmax(sim[:, heads], 1)
+        member = clear & (sim[np.arange(n), np.array(heads)[best]] >= limit)
+        size = np.bincount(best[member], minlength=len(heads))
+        if size.min() >= least:
+            break
+        heads.pop(int(size.argmin()))
+    out = [(h, sorted(np.nonzero(member & (best == g))[0].tolist(), key=lambda i: -sim[i, h])) for g, h in enumerate(heads)]
+    return sorted(out, key=lambda g: -len(g[1]))
+
+
+def describe(s: Shape) -> str:
+    """Een woord voor de vorm, of niets als er geen goed woord voor is."""
+    m = s.norm[len(ANGLES) // 2].reshape(GRID, GRID)
+    y, x = np.mgrid[:GRID, :GRID] - (GRID - 1) / 2
+    if overlap(m.reshape(1, -1), (np.hypot(x, y) <= UNIT).astype(np.float32).reshape(1, -1))[0, 0] > 0.85:
+        return "rond"
+    wide = np.sqrt((m * x * x).sum() / (m * y * y).sum())
+    return "liggend" if wide > 1.35 else "staand" if wide < 1 / 1.35 else ""
+
+
+def halo(mask: np.ndarray) -> np.ndarray:
+    """Zacht masker (0-255) voor het donker maken van de omgeving: de vorm zelf blijft helemaal helder."""
+    r = np.sqrt(np.count_nonzero(mask) / np.pi)
+    soft = max(1.0, 0.045 * r)
+    k = 2 * int(np.ceil(1.6 * soft)) + 1
+    m = cv2.dilate((mask > 0).astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    return np.round(cv2.GaussianBlur(m, (0, 0), soft) * 255).astype(np.uint8)

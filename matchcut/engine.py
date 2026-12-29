@@ -25,10 +25,12 @@ in vec2 p; out vec2 uv;
 void main(){ uv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }"""
 
 DRAW = """#version 330
-uniform sampler2D tex; uniform mat3x2 m; in vec2 uv; out vec4 c;
+uniform sampler2D tex; uniform sampler2D glow; uniform mat3x2 m; uniform float dim; in vec2 uv; out vec4 c;
 void main(){  // buiten het beeld wordt het gespiegeld, met de helling van voor het spiegelen
   vec2 q = m * vec3(uv.x, 1.0 - uv.y, 1.0);
   c = vec4(textureGrad(tex, 1.0 - abs(mod(q, 2.0) - 1.0), dFdx(q), dFdy(q)).rgb, 1.0);
+  vec2 inside = step(abs(q - 0.5), vec2(0.5));
+  c.rgb *= 1.0 - dim * (1.0 - texture(glow, q).r * inside.x * inside.y);   // alles om de vorm donkerder
 }"""
 
 COPY = """#version 330
@@ -49,14 +51,15 @@ void main(){
 }"""
 
 
-def decode(path: str, k: float) -> np.ndarray:
+def decode(path: str, glow: str, k: float) -> tuple[np.ndarray, np.ndarray]:
     from .images import read_rgb
     img = read_rgb(path)
     h, w = img.shape[:2]
     k = min(k, 1.0, MAX_SIDE / max(w, h))
     if k < 0.95:
         img = cv2.resize(img, (max(2, round(w * k)), max(2, round(h * k))), interpolation=cv2.INTER_AREA)
-    return cv2.cvtColor(img, cv2.COLOR_RGB2RGBA)
+    dark = cv2.imdecode(np.fromfile(glow, np.uint8), cv2.IMREAD_UNCHANGED)[:, :, 3]
+    return cv2.cvtColor(img, cv2.COLOR_RGB2RGBA), np.ascontiguousarray(255 - dark)
 
 
 class Engine:
@@ -86,9 +89,9 @@ class Engine:
         self.vao[self.nv12] = gl.vertex_array(self.nv12, [(quad, "2f", "p")])
         self.items, self.order, self.at = {}, [], 0
         self.shown = None                      # id van het beeld dat nu te zien is
-        self.tempo, self.align, self.play = 2.0, 1.0, False
+        self.tempo, self.align, self.dim, self.play = 2.0, 1.0, 0.0, False
         self.phase = 0.0
-        self.tex: OrderedDict = OrderedDict()  # id -> (textuur, bytes, schaal)
+        self.tex: OrderedDict = OrderedDict()  # id -> (textuur, bytes, schaal, masker)
         self.busy: dict = {}
         self.bad: set = set()
         self.pool = ThreadPoolExecutor(6 if sys.platform == "win32" else 4)
@@ -168,7 +171,7 @@ class Engine:
             if self.rec:
                 self.stop_record()
             self.set_size(*c["size"])
-        for k in ("tempo", "align"):
+        for k in ("tempo", "align", "dim"):
             if k in c:
                 setattr(self, k, c[k])
         if "play" in c:
@@ -181,7 +184,7 @@ class Engine:
             self.at = self.order.index(self.shown) if self.shown in self.items else 0
             self.bad &= set(self.items)
             for id in [i for i in self.tex if i not in self.items]:
-                self.tex.pop(id)[0].release()
+                self.drop(id)
             if not self.order:
                 self.shown = None
         if "go" in c and c["go"] in self.items:
@@ -211,6 +214,11 @@ class Engine:
                 return
         self.send(share=on, share_error=None)
 
+    def drop(self, id):
+        t = self.tex.pop(id)
+        t[0].release()
+        t[3].release()
+
     # Beelden klaarzetten ------------------------------------------------------------------
     def need(self, it) -> float:
         """Texels per beeldpixel die nodig zijn voor een scherp beeld op dit formaat."""
@@ -236,7 +244,7 @@ class Engine:
                 break
             it = self.items[id]
             k = self.need(it)
-            self.busy[id] = (self.pool.submit(decode, it["path"], k), k)
+            self.busy[id] = (self.pool.submit(decode, it["path"], it["glow"], k), k)
             started += 1
         # hooguit één beeld per frame naar de videokaart, het eerst nodige eerst
         for id in [i for i in dict.fromkeys(want) if i in self.busy] + [i for i in self.busy if i not in want]:
@@ -247,7 +255,7 @@ class Engine:
             if id not in self.items:
                 continue
             try:
-                a = job.result()
+                a, glow = job.result()
             except Exception as e:
                 self.bad.add(id)
                 self.send(bad=id, reason=str(e))
@@ -257,16 +265,18 @@ class Engine:
             t.filter = (self.moderngl.LINEAR_MIPMAP_LINEAR, self.moderngl.LINEAR)
             t.anisotropy = 4.0
             t.repeat_x = t.repeat_y = False
+            g = self.gl.texture((glow.shape[1], glow.shape[0]), 1, glow)
+            g.repeat_x = g.repeat_y = False
             if id in self.tex:
-                self.tex.pop(id)[0].release()
-            self.tex[id] = (t, a.nbytes * 4 // 3, k)
+                self.drop(id)
+            self.tex[id] = (t, a.nbytes * 4 // 3, k, g)
             break
         keep = set(want)
         while sum(v[1] for v in self.tex.values()) > BUDGET:
             old = next((i for i in self.tex if i not in keep and i != self.shown), None)
             if old is None:
                 break
-            self.tex.pop(old)[0].release()
+            self.drop(old)
 
     # Tekenen ------------------------------------------------------------------------------
     def advance(self, ticks):
@@ -301,8 +311,10 @@ class Engine:
         it = self.items[self.shown]
         m = np.array(it["origin"]) * (1 - self.align) + np.array(it["exact"]) * self.align
         m = np.column_stack([m[:, 0] * self.w, m[:, 1] * self.h, m[:, 2]]) / [[it["w"]], [it["h"]]]
-        t = self.tex[self.shown][0]
+        t, _, _, glow = self.tex[self.shown]
         t.use(0)
+        glow.use(1)
+        self.draw["glow"], self.draw["dim"] = 1, self.dim
         self.draw["m"].write(m.T.astype("f4").tobytes())
         self.vao[self.draw].render(self.moderngl.TRIANGLE_STRIP)
 
