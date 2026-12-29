@@ -1,0 +1,391 @@
+"""Match cut maker: start het venster, de analyse en het live beeld, en verbindt ze met elkaar."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import multiprocessing as mp
+import os
+import secrets
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from . import engine, library, scrape, shapes
+
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+UI = ROOT / "matchcut" / "ui"
+MODEL = ROOT / "models" / "birefnet_lite_fp16.onnx"
+SIZES = [(1440, 1080), (1920, 1080), (3840, 2160), (1080, 1920)]
+MIRROR = 0.6                           # deel van het beeld dat gespiegeld mag worden
+
+
+class App:
+    def __init__(self):
+        self.token = secrets.token_urlsafe(24)
+        self.loop = asyncio.new_event_loop()
+        self.sockets: set = set()
+        self.live = {"play": False, "tempo": 2, "align": 100, "balance": 20, "size": 0, "mirror": False,
+                     "share": False, "share_error": None, "window": False, "recording": False, "saving": False,
+                     "saved": None, "record_error": None, "current": None, "web": None, "web_error": None,
+                     "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None}
+        self.stats: dict = {}
+        self.sequence: list[dict] = []
+        self.dropped: list[str] = []
+        self.manual: list[str] | None = None
+        self.sim_ids: list[str] = []
+        self.sim = None
+        self.web_round = 0
+        self.dirty = threading.Event()
+        self.items_dirty = threading.Event()
+        self.worker = ThreadPoolExecutor(2)
+        self.window = None
+        self.library = library.Library(MODEL, self.library_changed)
+        ctx = mp.get_context("spawn")
+        self.pipe, child = ctx.Pipe()
+        self.pipe_lock = threading.Lock()
+        self.engine = ctx.Process(target=engine.run, args=(child,), daemon=False)
+        self.engine.start()
+        child.close()
+        self.to_engine(size=SIZES[0], tempo=2, align=1.0)
+        for f in (self.listen, self.arrange_loop, self.items_loop):
+            threading.Thread(target=f, daemon=True).start()
+
+    # Berichten --------------------------------------------------------------------------
+    def to_engine(self, **c):
+        with self.pipe_lock:
+            try:
+                self.pipe.send(c)
+            except OSError:
+                pass
+
+    def push(self, kind: str, data):
+        text = json.dumps({"kind": kind, "data": data}, separators=(",", ":"))
+        async def go():
+            for ws in list(self.sockets):
+                try:
+                    await ws.send_str(text)
+                except Exception:
+                    self.sockets.discard(ws)
+        if self.loop.is_running():
+            asyncio.run_coroutine_threadsafe(go(), self.loop)
+
+    def set(self, **kw):
+        self.live.update(kw)
+        self.push("live", kw)
+
+    def listen(self):
+        """Wat het live beeld terugmeldt."""
+        while True:
+            try:
+                m = self.pipe.recv()
+            except (EOFError, OSError):
+                if not self.live["fatal"]:
+                    self.set(fatal="Het live beeld is gestopt. Start de app opnieuw.", play=False)
+                return
+            if "cut" in m:
+                self.live["current"] = m["cut"]
+                self.push("cut", m["cut"])
+            elif "stats" in m:
+                self.stats = m["stats"]
+                self.push("stats", m["stats"])
+            elif "toggle" in m:
+                self.play(not self.live["play"])
+            elif "bad" in m:
+                pass                   # een beeld dat intussen weg is wordt gewoon overgeslagen
+            else:
+                m.pop("frames", None)
+                if m.get("recording") or m.get("record_error") or m.get("saved"):
+                    m.setdefault("saving", False)
+                    m.setdefault("record_error", None)
+                m.pop("path", None)
+                self.set(**m)
+
+    # Beelden ----------------------------------------------------------------------------
+    def library_changed(self, what):
+        self.items_dirty.set()
+        if what == "klaar":
+            self.dirty.set()
+
+    def items_loop(self):
+        while True:
+            self.items_dirty.wait()
+            self.items_dirty.clear()
+            self.push("items", self.items())
+            time.sleep(0.2)
+
+    def items(self):
+        lib = self.library
+        with lib.lock:
+            return {"items": [[i.id, i.name, i.on, i.state] for i in lib.items.values()], "pending": lib.pending,
+                    "skipped": lib.skipped, "dropped": self.dropped}
+
+    def arrange_loop(self):
+        while True:
+            self.dirty.wait()
+            time.sleep(0.03)               # snelle schuifbewegingen samennemen
+            self.dirty.clear()
+            if self.library.pending:
+                continue
+            self.set(arranging=True)
+            try:
+                self.arrange()
+            except Exception:
+                import traceback
+                traceback.print_exc()
+            self.set(arranging=False)
+
+    def similarity(self, items):
+        ids = [i.id for i in items]
+        if ids != self.sim_ids:
+            self.sim, self.sim_ids = shapes.shape_similarity([i.shape for i in items]) if items else None, ids
+        return self.sim
+
+    def arrange(self):
+        ready = self.library.ready()
+        sim = self.similarity(ready)
+        pos = [n for n, i in enumerate(ready) if i.on]
+        use = [ready[n] for n in pos]
+        W, H = SIZES[self.live["size"]]
+        r = shapes.arrange([i.shape for i in use], W, H, self.live["balance"] / 100, self.manual,
+                           sim[np.ix_(pos, pos)] if use else None, MIRROR if self.live["mirror"] else 0.0)
+        by = {i.id: i for i in use}
+        self.dropped = r["dropped"]
+        self.sequence = [{"id": id, "name": by[id].name, "w": by[id].w, "h": by[id].h, "exact": r["poses"][id].tolist(),
+                          "origin": shapes.cover(by[id].shape, W, H).tolist(), "outline": by[id].outline} for id in r["order"]]
+        self.to_engine(size=(W, H), sequence=[{k: v for k, v in s.items() if k not in ("outline", "name")} | {"path": str(by[s["id"]].path)} for s in self.sequence])
+        self.push("sequence", self.seq())
+        self.items_dirty.set()
+
+    def seq(self):
+        return {"size": SIZES[self.live["size"]], "list": self.sequence}
+
+    # Opdrachten uit de UI -----------------------------------------------------------------
+    def play(self, on):
+        self.to_engine(play=on)
+        self.set(play=on)
+
+    def command(self, c: dict):
+        do, v = c.get("do"), c.get("v")
+        lib = self.library
+        if do == "play":
+            self.play(bool(v))
+        elif do == "tempo":
+            self.live["tempo"] = min(12, max(1, int(v)))
+            self.to_engine(tempo=self.live["tempo"])
+        elif do == "align":
+            self.live["align"] = min(100, max(0, int(v)))
+            self.to_engine(align=self.live["align"] / 100)
+        elif do == "balance":
+            self.live["balance"], self.manual = min(100, max(0, int(v))), None
+            self.dirty.set()
+        elif do == "mirror":
+            self.set(mirror=bool(v))
+            self.dirty.set()
+        elif do == "size" and int(v) in range(len(SIZES)) and not self.live["recording"]:
+            self.set(size=int(v))
+            self.dirty.set()
+        elif do == "step":
+            self.play(False)
+            self.to_engine(step=1 if v > 0 else -1)
+        elif do == "go":
+            self.play(False)
+            self.to_engine(go=str(v))
+        elif do == "order":
+            known = {s["id"] for s in self.sequence}
+            self.manual = [i for i in v if i in known]
+            self.dirty.set()
+        elif do in ("share", "window"):
+            self.to_engine(**{do: bool(v)})
+        elif do == "record":
+            if v and not self.live["recording"] and self.sequence:
+                folder = Path.home() / ("Movies" if sys.platform == "darwin" else "Videos") / "Match cut maker"
+                folder.mkdir(parents=True, exist_ok=True)
+                self.set(saved=None, record_error=None, recording=True)
+                self.to_engine(record=str(folder / time.strftime("matchcut_%Y-%m-%d_%H-%M-%S.mp4")))
+            elif not v:
+                self.to_engine(record=None)
+        elif do == "reveal" and self.live["saved"]:
+            f = self.live["saved"]
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(f)] if sys.platform == "win32" else ["open", "-R", f])
+        elif do == "on":
+            with lib.lock:
+                for id in c["ids"]:
+                    if id in lib.items:
+                        lib.items[id].on = bool(v)
+            self.changed_choice()
+        elif do == "best":
+            ready = lib.ready()
+            if ready and not lib.pending:
+                best = set(shapes.best_group(self.similarity(ready), np.array([i.shape.clear for i in ready])))
+                for n, i in enumerate(ready):
+                    i.on = n in best
+                self.changed_choice()
+        elif do == "clear":
+            self.web_round += 1
+            self.manual = None
+            self.set(web=None, web_error=None)
+            lib.clear()
+        elif do == "folder":
+            self.worker.submit(self.pick_folder)
+        elif do == "web" and str(v).strip():
+            self.web_round += 1
+            threading.Thread(target=self.fetch, args=(str(v), self.web_round), daemon=True).start()
+        elif do == "web_stop":
+            self.web_round += 1
+            self.set(web=None)
+
+    def changed_choice(self):
+        self.items_dirty.set()
+        self.dirty.set()
+
+    def pick_folder(self):
+        import webview
+        kind = getattr(webview, "FileDialog", None)
+        found = self.window.create_file_dialog(kind.FOLDER if kind else webview.FOLDER_DIALOG)
+        if found:
+            self.open_paths([found if isinstance(found, str) else found[0]])
+
+    def open_paths(self, paths):
+        from .images import EXTENSIONS
+        n, files = 0, []
+        self.manual = None
+        for p in map(Path, paths):
+            if p.is_dir():
+                n += self.library.add_folder(p)
+            elif p.suffix.lower() in EXTENSIONS and p.is_file():
+                files.append(p)
+        n += self.library.add(files) if files else 0
+        self.set(web_error=None if n or self.library.items else "In deze map staan geen beelden.")
+
+    def fetch(self, url, round_):
+        same = lambda: round_ == self.web_round
+        self.set(web="Pagina openen...", web_error=None)
+        try:
+            self.manual = None
+            scrape.scrape(url, library.HOME, lambda t: same() and self.set(web=t), lambda f: same() and self.library.add([f]), lambda: not same())
+            if same():
+                self.set(web=None)
+        except scrape.ScrapeError as e:
+            if same():
+                self.set(web=None, web_error=str(e))
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            if same():
+                self.set(web=None, web_error="Het ophalen is mislukt.")
+
+    # Webserver, alleen bereikbaar vanaf deze computer en met de sleutel van deze sessie --------
+    async def serve(self, ready):
+        from aiohttp import WSMsgType, web
+
+        @web.middleware
+        async def guard(req, handler):
+            own = {f"127.0.0.1:{self.port}"}
+            if req.host not in own or not secrets.compare_digest(req.match_info.get("token", ""), self.token):
+                raise web.HTTPForbidden()
+            origin = req.headers.get("Origin")
+            if origin and origin != f"http://127.0.0.1:{self.port}":
+                raise web.HTTPForbidden()
+            r = await handler(req)
+            if not isinstance(r, web.WebSocketResponse):
+                r.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:*"
+                r.headers["Referrer-Policy"] = "no-referrer"
+            return r
+
+        async def file(req):
+            name = req.match_info["name"] or "index.html"
+            if name not in ("index.html", "app.js", "style.css"):
+                raise web.HTTPNotFound()
+            r = web.FileResponse(UI / name)
+            r.headers["Cache-Control"] = "no-cache"
+            return r
+
+        async def image(req):
+            id, kind = req.match_info["id"], req.match_info["kind"]
+            f = library.CACHE / f"{id}_{kind}.jpg"
+            if id not in self.library.items or kind not in "tp" or not f.exists():
+                raise web.HTTPNotFound()
+            r = web.FileResponse(f)
+            r.headers["Cache-Control"] = "max-age=86400"
+            return r
+
+        async def socket(req):
+            ws = web.WebSocketResponse(heartbeat=20, max_msg_size=2 ** 22)
+            await ws.prepare(req)
+            for kind, data in (("live", self.live), ("items", self.items()), ("sequence", self.seq()), ("cut", self.live["current"])):
+                await ws.send_str(json.dumps({"kind": kind, "data": data}))
+            self.sockets.add(ws)
+            try:
+                async for m in ws:
+                    if m.type == WSMsgType.TEXT:
+                        try:
+                            self.command(json.loads(m.data))
+                        except Exception:
+                            import traceback
+                            traceback.print_exc()
+            finally:
+                self.sockets.discard(ws)
+            return ws
+
+        app = web.Application(middlewares=[guard])
+        app.router.add_get("/{token}/ws", socket)
+        app.router.add_get("/{token}/img/{id}/{kind}", image)
+        app.router.add_get("/{token}/{name:[a-z.]*}", file)
+        runner = web.AppRunner(app, access_log=None)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        self.port = site._server.sockets[0].getsockname()[1]
+        self.url = f"http://127.0.0.1:{self.port}/{self.token}/"
+        ready.set()
+
+    def start_server(self):
+        ready = threading.Event()
+        def go():
+            asyncio.set_event_loop(self.loop)
+            self.loop.run_until_complete(self.serve(ready))
+            self.loop.run_forever()
+        threading.Thread(target=go, daemon=True).start()
+        ready.wait(10)
+
+    def close(self):
+        self.to_engine(quit=True)
+        self.engine.join(20)               # een lopende opname wordt eerst netjes afgemaakt
+        if self.engine.is_alive():
+            self.engine.terminate()
+
+
+def main():
+    args = argparse.ArgumentParser(description="Match cut maker")
+    args.add_argument("map", nargs="?", help="map met beelden om meteen te openen")
+    args.add_argument("--zonder-venster", action="store_true", help="alleen de server; print het adres (voor testen)")
+    a = args.parse_args()
+    app = App()
+    app.start_server()
+    if a.map:
+        app.open_paths([a.map])
+    if a.zonder_venster:
+        print(app.url, flush=True)
+        try:
+            sys.stdin.read()
+        except KeyboardInterrupt:
+            pass
+    else:
+        import webview
+        from webview.dom import DOMEventHandler
+        app.window = webview.create_window("Match cut maker", app.url, width=1300, height=860, min_size=(420, 480), background_color="#ffffff")
+        def dropped(e):
+            files = [f.get("pywebviewFullPath") for f in e["dataTransfer"]["files"]]
+            app.worker.submit(app.open_paths, [f for f in files if f])
+        def bind():
+            app.window.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, False, debounce=500)
+            app.window.dom.document.events.drop += DOMEventHandler(dropped, True, False)
+        webview.start(bind)
+    app.close()
+    os._exit(0)

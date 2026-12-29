@@ -1,0 +1,16 @@
+# PyInstaller: uv run pyinstaller bouw/matchcut.spec --noconfirm
+import sys
+from pathlib import Path
+from PyInstaller.utils.hooks import collect_all, collect_submodules
+root = Path(SPECPATH).parent
+datas = [(str(root / "matchcut/ui"), "matchcut/ui"), (str(root / "models/birefnet_lite_fp16.onnx"), "models")]
+binaries, hidden = [], ["glcontext"]
+for p in ["playwright", "glfw", "imageio_ffmpeg", "onnxruntime"] + (["SpoutGL"] if sys.platform == "win32" else ["syphon", "OpenGL"]):
+    d, b, h = collect_all(p)
+    datas += d; binaries += b; hidden += h
+icon = str(root / "bouw" / ("icoon.ico" if sys.platform == "win32" else "icoon.icns"))
+a = Analysis([str(root / "start.py")], pathex=[str(root)], datas=datas, binaries=binaries, hiddenimports=hidden, excludes=["tkinter", "pytest", "sympy", "mpmath"])
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="Match cut maker", console=False, icon=icon)
+col = COLLECT(exe, a.binaries, a.datas, name="Match cut maker")
+if sys.platform == "darwin":
+    BUNDLE(col, name="Match cut maker.app", icon=icon, bundle_identifier="nl.matchcutmaker.app", info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "13.0"})

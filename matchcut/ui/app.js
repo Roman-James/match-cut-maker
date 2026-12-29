@@ -1,0 +1,237 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const img = (id, kind) => `img/${id}/${kind}`;
+const live = {}, seq = { size: [1440, 1080], list: [], at: new Map() };
+let items = { items: [], pending: 0, skipped: {}, dropped: [] }, current = null, ws, held = null;
+
+// Verbinding -----------------------------------------------------------------------------
+const send = (what, v, more) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ do: what, v, ...more }));
+const on = {
+  live(d) { Object.assign(live, d); showLive(); },
+  items(d) { items = d; showItems(); },
+  sequence(d) {
+    seq.size = d.size; seq.list = d.list; seq.at = new Map(d.list.map((s, i) => [s.id, i]));
+    showStrip(); fitCanvas(); preload(); draw();
+  },
+  cut(d) { current = d; mark(); draw(); preload(); },
+};
+function connect() {
+  ws = new WebSocket(location.href.replace(/^http/, 'ws').replace(/[^/]*$/, 'ws'));
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); on[m.kind]?.(m.data); };
+  ws.onclose = () => setTimeout(connect, 500);
+}
+
+// Schermen -------------------------------------------------------------------------------
+function tab(name) {
+  for (const b of document.querySelectorAll('nav button')) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  $('beelden').hidden = name !== 'beelden'; $('live').hidden = name !== 'live';
+  if (name === 'live') { fitCanvas(); draw(); mark(); }
+}
+document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => tab(b.dataset.tab); });
+
+// Beelden --------------------------------------------------------------------------------
+const tiles = new Map();
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function showItems() {
+  const { pending, skipped } = items, out = new Set(items.dropped), grid = $('grid'), seen = new Set();
+  let chosen = 0, ready = 0;
+  for (const [id, name, isOn, state] of items.items) {
+    seen.add(id);
+    let t = tiles.get(id);
+    if (!t) {
+      const label = el('span', { textContent: name, title: name }), word = el('b');
+      t = { b: el('button', { type: 'button', className: 'pick' }, el('div', { className: 'wait' }), el('span', {}, label, word)), word };
+      t.b.onclick = () => { if (t.state === 'klaar') send('on', !t.on, { ids: [id] }); };
+      tiles.set(id, t); grid.append(t.b);
+    }
+    if (state === 'klaar' && t.state !== 'klaar') t.b.firstChild.replaceWith(el('img', { src: img(id, 't'), alt: '', loading: 'lazy', width: 160, height: 120 }));
+    t.state = state; t.on = isOn;
+    const misfit = isOn && state === 'klaar' && out.has(id);
+    t.word.textContent = state !== 'klaar' ? 'wacht' : misfit ? 'past niet' : isOn ? 'aan' : 'uit';
+    t.b.setAttribute('aria-pressed', isOn && !misfit && state === 'klaar');
+    t.b.classList.toggle('out', misfit);
+    t.b.title = misfit ? live.mirror ? 'Dit beeld past niet in het gekozen formaat.' : 'Dit beeld zou zwarte randen geven of te ver ingezoomd worden.' : '';
+    if (state === 'klaar') ready++;
+    if (isOn && state === 'klaar') chosen++;
+  }
+  for (const [id, t] of tiles) if (!seen.has(id)) { t.b.remove(); tiles.delete(id); }
+  const total = items.items.length, fits = chosen - out.size;
+  $('empty').hidden = total > 0;
+  $('busy').hidden = !pending;
+  if (pending) {
+    $('busy').querySelector('span').textContent = `Vormen zoeken: ${ready} van ${total}`;
+    $('busy').querySelector('i').style.width = `${total ? 100 * ready / total : 0}%`;
+  }
+  $('count').innerHTML = `<b>${chosen}</b> van ${plural(total, 'beeld', 'beelden')} gekozen`;
+  const why = [skipped.dubbel && `${skipped.dubbel} dubbel`, skipped.klein && `${skipped.klein} te klein`, skipped.fout && `${skipped.fout} onleesbaar`].filter(Boolean);
+  $('skipped').textContent = why.length ? `Overgeslagen: ${why.join(', ')}.` : '';
+  const m = $('misfit'); m.hidden = pending || !out.size;
+  if (!m.hidden) {
+    m.replaceChildren(`${plural(out.size, 'gekozen beeld past', 'gekozen beelden passen')} niet ${live.mirror ? 'in dit formaat, ook niet met gespiegelde randen' : 'zonder zwarte randen'}. `);
+    if (!live.mirror) m.append(el('button', { type: 'button', className: 'link', textContent: 'Randen spiegelen', onclick: () => send('mirror', true) }));
+  }
+  $('make').disabled = pending || fits < 2;
+  for (const id of ['all', 'none', 'clear']) $(id).disabled = !total;
+  $('best').disabled = pending || !ready;
+}
+$('folder').onclick = () => send('folder');
+$('all').onclick = () => send('on', true, { ids: items.items.map((i) => i[0]) });
+$('none').onclick = () => send('on', false, { ids: items.items.map((i) => i[0]) });
+$('best').onclick = () => send('best');
+$('clear').onclick = () => send('clear');
+$('make').onclick = () => { tab('live'); send('play', true); };
+$('webform').onsubmit = (e) => { e.preventDefault(); live.web ? send('web_stop') : send('web', $('url').value); };
+for (const [n, f] of [['dragover', true], ['dragleave', false], ['drop', false]]) document.addEventListener(n, (e) => { if (!held) { e.preventDefault(); document.body.classList.toggle('drop', f); } });
+
+// Live bediening ---------------------------------------------------------------------------
+function showLive() {
+  const l = live, set = (id, v) => { if (document.activeElement !== $(id) || !dragging) $(id).value = v; };
+  set('tempo', l.tempo); set('align', l.align); set('balance', l.balance); $('size').value = l.size;
+  labels();
+  $('mirror').checked = l.mirror; $('share').checked = l.share; $('window').checked = l.window;
+  $('mirrorL').textContent = l.mirror ? 'Aan. Lege randen worden gevuld met het gespiegelde beeld.' : 'Uit. Beelden die zwarte randen zouden geven, vallen af.';
+  $('shareN').textContent = l.share_name;
+  $('shareL').textContent = l.share_error ? `${l.share_name} werkt niet: ${l.share_error}` : l.share ? 'Zendt uit als MatchCut. Kies die naam in TouchDesigner of Resolume.' : 'Uit. Andere programma’s ontvangen nu geen beeld.';
+  $('shareL').className = l.share_error ? 'warn' : 'grey';
+  $('play').textContent = l.play ? 'Pauze' : 'Afspelen';
+  $('rec').setAttribute('aria-pressed', !!l.recording); $('rec').lastChild.textContent = l.recording ? 'Stop en bewaar video' : 'Video opnemen';
+  $('rec').disabled = l.saving; $('size').disabled = l.recording || l.saving;
+  const r = $('recL'); r.className = l.record_error ? 'warn' : '';
+  r.replaceChildren(l.record_error ? `Opnemen mislukt: ${l.record_error}` : l.saving ? 'Video bewaren...' : '');
+  if (l.saved && !l.record_error) r.append(`Bewaard als ${l.saved.split(/[\\/]/).pop()}. `, el('button', { type: 'button', className: 'link', textContent: 'Toon in map', onclick: () => send('reveal') }));
+  $('webgo').textContent = l.web ? 'Stoppen' : 'Beelden ophalen';
+  const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = l.web || l.web_error || ''; w.className = l.web ? '' : 'warn';
+  $('fatal').hidden = !l.fatal; $('fatal').textContent = l.fatal || '';
+  if (items.items.length) showItems();
+  draw();
+}
+let dragging = false;
+function labels() {
+  const t = +$('tempo').value;
+  $('tempoL').textContent = `${plural(t, 'cut', 'cuts')} per seconde`;
+  $('alignL').textContent = `${$('align').value}%`;
+  $('balanceL').textContent = +$('balance').value < 50 ? 'vorm' : 'compositie';
+}
+for (const id of ['tempo', 'align', 'balance']) {
+  $(id).onpointerdown = () => { dragging = true; }; $(id).onpointerup = () => { dragging = false; };
+  $(id).oninput = () => { live[id] = +$(id).value; labels(); send(id, live[id]); draw(); };
+}
+for (const id of ['mirror', 'share', 'window']) $(id).onchange = () => send(id, $(id).checked);
+$('size').onchange = () => send('size', +$('size').value);
+$('play').onclick = () => send('play', !live.play);
+$('prev').onclick = () => send('step', -1);
+$('next').onclick = () => send('step', 1);
+$('outline').onchange = draw;
+$('rec').onclick = () => send('record', !live.recording);
+document.addEventListener('keydown', (e) => {
+  if ($('live').hidden || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|BUTTON)$/.test(e.target.tagName)) return;
+  if (e.key === ' ') { e.preventDefault(); send('play', !live.play); }
+  if (e.key === 'ArrowLeft') send('step', -1);
+  if (e.key === 'ArrowRight') send('step', 1);
+});
+
+// Volgorde ---------------------------------------------------------------------------------
+const rows = new Map();
+function showStrip() {
+  const box = $('strip'), keep = new Set();
+  for (const s of seq.list) {
+    keep.add(s.id);
+    let b = rows.get(s.id);
+    if (!b) {
+      b = el('button', { type: 'button', draggable: true }, el('img', { src: img(s.id, 't'), alt: '', loading: 'lazy', width: 80, height: 60 }), el('span', { textContent: s.name, title: s.name }));
+      b.dataset.id = s.id;
+      b.onclick = () => send('go', s.id);
+      rows.set(s.id, b);
+    }
+  }
+  for (const [id, b] of rows) if (!keep.has(id)) { b.remove(); rows.delete(id); }
+  const focus = document.activeElement?.dataset?.id;
+  box.replaceChildren(...seq.list.map((s) => rows.get(s.id)));
+  if (focus && rows.has(focus)) rows.get(focus).focus();
+  $('noimg').hidden = seq.list.length > 0;
+  for (const id of ['play', 'prev', 'next']) $(id).disabled = seq.list.length < 2;
+  mark();
+}
+function mark() {
+  for (const [id, b] of rows) if ((b.getAttribute('aria-pressed') === 'true') !== (id === current)) b.setAttribute('aria-pressed', id === current);
+  const b = rows.get(current), box = $('strip');
+  if (b && !held && !box.matches(':hover') && !box.contains(document.activeElement)) {
+    const y = b.offsetTop, h = b.offsetHeight;
+    if (y < box.scrollTop || y + h > box.scrollTop + box.clientHeight) box.scrollTop = y - box.clientHeight / 2 + h / 2;
+  }
+}
+function move(id, to) {
+  const ids = seq.list.map((s) => s.id), from = ids.indexOf(id);
+  if (from < 0 || to < 0 || to > ids.length) return;
+  ids.splice(from, 1); ids.splice(to > from ? to - 1 : to, 0, id);
+  send('order', ids);
+}
+const strip = $('strip'), clearMarks = () => strip.querySelectorAll('.above,.below').forEach((b) => b.classList.remove('above', 'below'));
+strip.ondragstart = (e) => { held = e.target.closest('button')?.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
+strip.ondragend = () => { held = null; clearMarks(); };
+const spot = (e) => { const b = e.target.closest('button'); if (!b) return null; const r = b.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; return { b, after }; };
+strip.ondragover = (e) => { if (!held) return; e.preventDefault(); clearMarks(); const s = spot(e); if (s) s.b.classList.add(s.after ? 'below' : 'above'); };
+strip.ondrop = (e) => { if (!held) return; e.preventDefault(); const s = spot(e); if (s) move(held, seq.at.get(s.b.dataset.id) + (s.after ? 1 : 0)); };
+strip.onkeydown = (e) => {
+  const id = e.target.dataset?.id, i = seq.at.get(id);
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const d = e.key === 'ArrowUp' ? -1 : 1;
+    if (e.altKey) move(id, d < 0 ? i - 1 : i + 2); else rows.get(seq.list[i + d]?.id)?.focus();
+  }
+};
+
+// Voorbeeld van het live beeld ---------------------------------------------------------------
+const view = $('view'), ctx = view.getContext('2d', { alpha: false }), bitmaps = new Map(), loading = new Set();
+function fitCanvas() {
+  const [W, H] = seq.size, box = $('frame').clientWidth;
+  if (!box) return;
+  const w = Math.min(box, 506 * W / H), dpr = Math.min(devicePixelRatio || 1, 2);
+  view.style.width = `${w}px`; view.style.height = `${w * H / W}px`;
+  const pw = Math.round(w * dpr), ph = Math.round(w * H / W * dpr);
+  if (view.width !== pw || view.height !== ph) { view.width = pw; view.height = ph; }
+}
+addEventListener('resize', () => { fitCanvas(); draw(); });
+async function load(id) {
+  if (bitmaps.has(id)) { const b = bitmaps.get(id); bitmaps.delete(id); bitmaps.set(id, b); return; }
+  if (loading.has(id)) return;
+  loading.add(id);
+  try {
+    bitmaps.set(id, await createImageBitmap(await (await fetch(img(id, 'p'))).blob()));
+    if (id === current) draw();
+    const n = seq.list.length, at = seq.at.get(current) ?? 0;
+    for (const old of bitmaps.keys()) {
+      if (bitmaps.size <= 48) break;
+      const i = seq.at.get(old);
+      if (i === undefined || (i - at + n) % n > 24) { bitmaps.get(old).close(); bitmaps.delete(old); }
+    }
+  } catch { /* beeld is intussen weg */ } finally { loading.delete(id); }
+}
+function preload() {
+  const n = seq.list.length, at = seq.at.get(current) ?? 0;
+  for (let i = 0; i < Math.min(n, 24); i++) load(seq.list[(at + i) % n].id);
+}
+function draw() {
+  if ($('live').hidden) return;
+  const s = seq.list[seq.at.get(current)], b = bitmaps.get(current);
+  if (!s) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, view.width, view.height); return; }
+  if (!b) return;                       // vorige beeld blijft even staan
+  const a = (live.align ?? 100) / 100, m = [0, 1].map((r) => [0, 1, 2].map((c) => s.origin[r][c] * (1 - a) + s.exact[r][c] * a));
+  const [[p, q, x], [t, u, y]] = m, det = p * u - q * t, k = view.width / seq.size[0];
+  const f = [u / det * k, -t / det * k, -q / det * k, p / det * k, (q * y - u * x) / det * k, (t * x - p * y) / det * k];
+  ctx.setTransform(...f);
+  ctx.imageSmoothingQuality = 'high';
+  if (live.mirror) {
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) if (i || j) {
+      ctx.save(); ctx.translate(i ? (i < 0 ? 0 : 2 * s.w) : 0, j ? (j < 0 ? 0 : 2 * s.h) : 0); ctx.scale(i ? -1 : 1, j ? -1 : 1); ctx.drawImage(b, 0, 0, s.w, s.h); ctx.restore();
+    }
+  }
+  ctx.drawImage(b, 0, 0, s.w, s.h);
+  if ($('outline').checked) {
+    ctx.beginPath(); s.outline.forEach(([X, Y], i) => (i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y))); ctx.closePath();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.strokeStyle = '#ff7a00'; ctx.lineWidth = 3 * (devicePixelRatio || 1); ctx.lineJoin = 'round'; ctx.stroke();
+  }
+}
+connect();
