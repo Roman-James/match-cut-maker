@@ -15,7 +15,7 @@ jobs:
       - run: pip install uv
       - run: uv sync --locked
       - run: uv run python tools/haal_model.py
-      - run: uv run pytest -q
+      - run: uv run python -m pytest -q
       - run: uv run pyinstaller bouw/matchcut.spec --noconfirm --log-level WARN
       - run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

@@ -72,7 +72,7 @@ Gebruik je beelden van een website, let dan zelf op de rechten van de maker.
 uv sync
 uv run python tools/haal_model.py
 uv run python start.py
-uv run pytest
+uv run python -m pytest
 ```
 
 | Bestand | Taak |
