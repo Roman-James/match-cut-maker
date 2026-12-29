@@ -7,6 +7,16 @@ Maakt van losse afbeeldingen een live match cut: elke cut springt naar een ander
 - **Windows:** installeer met `dist\Match cut maker installeren.exe`, of dubbelklik op `Start op Windows.bat`.
 - **Mac:** kopieer deze map (zonder `.venv`, `build` en `dist`) en voer in Terminal `bash "Start op Mac.command"` uit in deze map. Hiervoor is [uv](https://docs.astral.sh/uv/) nodig, en Chrome of Edge om websites uit te lezen. De Mac-versie is nog niet op een Mac getest.
 
+## Toetsen
+
+| Toets | Wat het doet |
+| --- | --- |
+| F11 | volledig scherm aan of uit (Escape sluit het ook) |
+| 1 | naar Beelden |
+| 2 | naar Live |
+
+In een invoerveld, zoals de link, typ je gewoon cijfers.
+
 ## Onderdelen
 
 | Bestand | Taak |

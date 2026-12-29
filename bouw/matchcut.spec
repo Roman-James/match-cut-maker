@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 root = Path(SPECPATH).parent
-datas = [(str(root / "matchcut/ui"), "matchcut/ui"), (str(root / "models/birefnet_lite_fp16.onnx"), "models")]
+datas = [(str(root / "matchcut/ui"), "matchcut/ui"), (str(root / "bouw/icoon.ico"), "bouw"), (str(root / "models/birefnet_lite_fp16.onnx"), "models")]
 binaries, hidden = [], ["glcontext"]
 for p in ["playwright", "glfw", "imageio_ffmpeg", "onnxruntime"] + (["SpoutGL"] if sys.platform == "win32" else ["syphon", "OpenGL"]):
     d, b, h = collect_all(p)

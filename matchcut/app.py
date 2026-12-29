@@ -33,12 +33,13 @@ class App:
         self.live = {"play": False, "tempo": 2, "align": 100, "balance": 20, "size": 0, "mirror": False,
                      "share": False, "share_error": None, "window": False, "recording": False, "saving": False,
                      "saved": None, "record_error": None, "current": None, "web": None, "web_error": None,
-                     "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None}
+                     "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False}
         self.stats: dict = {}
         self.sequence: list[dict] = []
         self.dropped: list[str] = []
         self.manual: list[str] | None = None
         self.sim_ids: list[str] = []
+        self.was_max = False
         self.sim = None
         self.web_round = 0
         self.dirty = threading.Event()
@@ -124,6 +125,16 @@ class App:
         with lib.lock:
             return {"items": [[i.id, i.name, i.on, i.state] for i in lib.items.values()], "pending": lib.pending,
                     "skipped": lib.skipped, "dropped": self.dropped}
+
+    def fullscreen(self, on):
+        """Een gemaximaliseerd venster eerst herstellen, anders is het na volledig scherm zijn gewone maat kwijt."""
+        if on:
+            self.was_max = sys.platform == "win32" and str(self.window.native.WindowState) == "Maximized"
+            if self.was_max:
+                self.window.restore()
+        self.window.toggle_fullscreen()
+        if not on and self.was_max:
+            self.window.maximize()
 
     def arrange_loop(self):
         while True:
@@ -231,6 +242,11 @@ class App:
             self.manual = None
             self.set(web=None, web_error=None)
             lib.clear()
+        elif do == "fullscreen" and self.window:
+            on = not self.live["full"] if v is None else bool(v)
+            if on != self.live["full"]:
+                self.set(full=on)
+                self.worker.submit(self.fullscreen, on)
         elif do == "folder":
             self.worker.submit(self.pick_folder)
         elif do == "web" and str(v).strip():
@@ -386,6 +402,6 @@ def main():
         def bind():
             app.window.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, False, debounce=500)
             app.window.dom.document.events.drop += DOMEventHandler(dropped, True, False)
-        webview.start(bind)
+        webview.start(bind, icon=str(ROOT / "bouw" / "icoon.ico"))
     app.close()
     os._exit(0)

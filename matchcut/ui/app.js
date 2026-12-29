@@ -103,6 +103,7 @@ function showLive() {
   $('webgo').textContent = l.web ? 'Stoppen' : 'Beelden ophalen';
   const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = l.web || l.web_error || ''; w.className = l.web ? '' : 'warn';
   $('fatal').hidden = !l.fatal; $('fatal').textContent = l.fatal || '';
+  $('full').textContent = l.full ? 'Venster (F11)' : 'Volledig scherm (F11)';
   if (items.items.length) showItems();
   draw();
 }
@@ -111,7 +112,11 @@ function labels() {
   const t = +$('tempo').value;
   $('tempoL').textContent = `${plural(t, 'cut', 'cuts')} per seconde`;
   $('alignL').textContent = `${$('align').value}%`;
-  $('balanceL').textContent = +$('balance').value < 50 ? 'vorm' : 'compositie';
+  const b = +$('balance').value;
+  $('balanceL').textContent = b < 35 ? 'vorm' : b > 65 ? 'compositie' : 'allebei';
+  $('balanceX').textContent = b < 35 ? 'Na elk beeld komt het beeld met de meest gelijke omtrek, zoals rond na rond.'
+    : b > 65 ? 'Na elk beeld komt het beeld met licht, donker en lijnen op dezelfde plek.'
+      : 'Omtrek en de verdeling van licht, donker en lijnen tellen allebei mee.';
 }
 for (const id of ['tempo', 'align', 'balance']) {
   $(id).onpointerdown = () => { dragging = true; }; $(id).onpointerup = () => { dragging = false; };
@@ -124,7 +129,12 @@ $('prev').onclick = () => send('step', -1);
 $('next').onclick = () => send('step', 1);
 $('outline').onchange = draw;
 $('rec').onclick = () => send('record', !live.recording);
+$('full').onclick = () => send('fullscreen');
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) send('fullscreen'); return; }
+  if (e.key === 'Escape' && live.full) { send('fullscreen', false); return; }
+  const typing = e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type === 'text');
+  if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === '1' || e.key === '2')) { tab(e.key === '1' ? 'beelden' : 'live'); return; }
   if ($('live').hidden || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|BUTTON)$/.test(e.target.tagName)) return;
   if (e.key === ' ') { e.preventDefault(); send('play', !live.play); }
   if (e.key === 'ArrowLeft') send('step', -1);
@@ -170,7 +180,7 @@ function move(id, to) {
 const strip = $('strip'), clearMarks = () => strip.querySelectorAll('.above,.below').forEach((b) => b.classList.remove('above', 'below'));
 strip.ondragstart = (e) => { held = e.target.closest('button')?.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
 strip.ondragend = () => { held = null; clearMarks(); };
-const spot = (e) => { const b = e.target.closest('button'); if (!b) return null; const r = b.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; return { b, after }; };
+const spot = (e) => { const b = e.target.closest('button'); if (!b) return null; const r = b.getBoundingClientRect(), after = strip.classList.contains('wide') ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2; return { b, after }; };
 strip.ondragover = (e) => { if (!held) return; e.preventDefault(); clearMarks(); const s = spot(e); if (s) s.b.classList.add(s.after ? 'below' : 'above'); };
 strip.ondrop = (e) => { if (!held) return; e.preventDefault(); const s = spot(e); if (s) move(held, seq.at.get(s.b.dataset.id) + (s.after ? 1 : 0)); };
 strip.onkeydown = (e) => {
@@ -185,12 +195,31 @@ strip.onkeydown = (e) => {
 // Voorbeeld van het live beeld ---------------------------------------------------------------
 const view = $('view'), ctx = view.getContext('2d', { alpha: false }), bitmaps = new Map(), loading = new Set();
 function fitCanvas() {
-  const [W, H] = seq.size, box = $('frame').clientWidth;
-  if (!box) return;
-  const w = Math.min(box, 506 * W / H), dpr = Math.min(devicePixelRatio || 1, 2);
-  view.style.width = `${w}px`; view.style.height = `${w * H / W}px`;
-  const pw = Math.round(w * dpr), ph = Math.round(w * H / W * dpr);
+  if ($('live').hidden) return;
+  const [W, H] = seq.size, u = parseFloat(getComputedStyle($('strip').previousElementSibling).fontSize) / 15;
+  const box = $('frame'), screen = box.parentElement, narrow = matchMedia('(max-width:1000px)').matches;
+  let w, h;
+  if (narrow) {
+    screen.style.width = '';
+    h = Math.min(box.clientWidth * H / W, innerHeight * 0.7); w = h * W / H;
+  } else {                              // zo groot als past, met ruimte voor de volgorde en de knoppen ernaast
+    const room = $('live').clientWidth - (48 + 284 + 64 + 230) * u;
+    const row = box.nextElementSibling, high = screen.clientHeight - screen.firstElementChild.offsetHeight - 12 * u - row.offsetHeight - 14 * u;
+    h = Math.min(high, room * H / W); w = h * W / H;
+    screen.style.width = `${Math.max(w, 470 * u)}px`;
+  }
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  view.style.width = `${w}px`; view.style.height = `${h}px`;
+  const pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(h * dpr));
   if (view.width !== pw || view.height !== ph) { view.width = pw; view.height = ph; }
+  const s = $('strip'), wide = !narrow && s.clientWidth >= 320 * u, n = Math.max(1, seq.list.length);
+  let cols = 1;
+  if (wide) {                           // tegels zo groot als kan terwijl alles nog in beeld past
+    const most = Math.floor(s.clientWidth / (140 * u));
+    for (cols = 2; cols < most; cols++) if (Math.ceil(n / cols) * ((s.clientWidth / cols - 14 * u) * 0.75 + 36 * u) <= s.clientHeight) break;
+  }
+  s.style.setProperty('--cols', cols);
+  s.classList.toggle('wide', wide);
 }
 addEventListener('resize', () => { fitCanvas(); draw(); });
 async function load(id) {

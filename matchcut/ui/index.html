@@ -2,27 +2,29 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width">
 <title>Match cut maker</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="wrap">
-  <div class="brand"><svg width="40" height="30" viewBox="0 0 40 30" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="24" height="18" fill="#fff" stroke="#2b2b2b" stroke-width="2"/><rect x="13" y="10" width="26" height="19" fill="#fff" stroke="#2b2b2b" stroke-width="2"/><rect x="14" y="11" width="10" height="7" fill="#ff7a00"/></svg><h1>Match cut maker</h1></div>
-  <nav aria-label="Stappen"><button type="button" data-tab="beelden" aria-current="page">1. Beelden</button><button type="button" data-tab="live">2. Live</button></nav>
+<header><div class="top">
+  <div class="brand"><svg class="logo" viewBox="0 0 40 30" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="24" height="18" fill="#fff" stroke="#2b2b2b" stroke-width="2"/><rect x="13" y="10" width="26" height="19" fill="#fff" stroke="#2b2b2b" stroke-width="2"/><rect x="14" y="11" width="10" height="7" fill="#ff7a00"/></svg><h1>Match cut maker</h1></div>
+  <button type="button" class="link keys" id="full" aria-keyshortcuts="F11">Volledig scherm (F11)</button>
+  <nav aria-label="Stappen"><button type="button" data-tab="beelden" title="Toets 1" aria-current="page">1. Beelden</button><button type="button" data-tab="live" title="Toets 2">2. Live</button></nav>
 </div></header>
-<p id="fatal" class="wrap warn" role="alert" style="padding:10px 24px 0" hidden></p>
+<p id="fatal" class="warn" role="alert" style="padding:calc(10*var(--u)) calc(24*var(--u)) 0" hidden></p>
 
-<main id="beelden" class="wrap">
+<main id="beelden">
   <div class="stack side">
-    <section><h2>Van je computer</h2><p style="margin-bottom:10px">Sleep een map hierheen of kies er een.</p><button type="button" class="btn" id="folder">Map kiezen...</button></section>
+    <section><h2>Van je computer</h2><p style="margin-bottom:calc(10*var(--u))">Sleep een map hierheen of kies er een.</p><button type="button" class="btn" id="folder">Map kiezen...</button></section>
     <section><h2>Van een website</h2>
-      <form id="webform"><label for="url" style="display:block;margin-bottom:4px">Plak een link:</label><input id="url" class="field" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://" style="margin-bottom:10px"><button class="btn" id="webgo">Beelden ophalen</button></form>
-      <p id="webstate" role="status" style="margin-top:10px" hidden></p>
-      <p class="grey" style="margin-top:10px">Logo's, knoppen en heel kleine plaatjes worden overgeslagen.</p></section>
+      <form id="webform"><label for="url" style="display:block;margin-bottom:calc(4*var(--u))">Plak een link:</label><input id="url" class="field" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://" style="margin-bottom:calc(10*var(--u))"><button class="btn" id="webgo">Beelden ophalen</button></form>
+      <p id="webstate" role="status" style="margin-top:calc(10*var(--u))" hidden></p>
+      <p class="grey" style="margin-top:calc(10*var(--u))">Logo's, knoppen en heel kleine plaatjes worden overgeslagen.</p></section>
   </div>
   <section class="pickarea"><h2>Kies wat erin mag</h2>
-    <div class="row" style="margin-bottom:14px"><button type="button" class="btn" id="all">Alles aan</button><button type="button" class="btn" id="none">Alles uit</button><button type="button" class="btn" id="best">Alleen de beste vormgroep</button><button type="button" class="btn" id="clear" style="margin-left:auto">Lijst leegmaken</button></div>
+    <div class="row" style="margin-bottom:calc(14*var(--u))"><button type="button" class="btn" id="all">Alles aan</button><button type="button" class="btn" id="none">Alles uit</button><button type="button" class="btn" id="best">Alleen de beste vormgroep</button><button type="button" class="btn" id="clear" style="margin-left:auto">Lijst leegmaken</button></div>
     <div id="busy" role="status" hidden><span></span><div class="bar"><i></i></div></div>
     <div id="grid"></div>
     <p id="empty" class="empty">Nog geen beelden. Kies links een map of plak een link.</p>
@@ -30,25 +32,25 @@
   </section>
 </main>
 
-<main id="live" class="wrap" hidden>
+<main id="live" hidden>
   <section class="screen"><h2>Live beeld</h2>
     <div id="frame"><canvas id="view" role="img" aria-label="Live match cut"></canvas><p id="noimg">Kies eerst beelden op het scherm Beelden.</p></div>
-    <div class="row" style="margin-top:14px"><button type="button" class="btn" id="prev">Vorige</button><button type="button" class="btn hot" id="play" style="min-width:92px">Afspelen</button><button type="button" class="btn" id="next">Volgende</button><label class="check" style="margin-left:8px"><input type="checkbox" id="outline">Toon de gevonden vorm</label></div>
+    <div class="row" style="margin-top:calc(14*var(--u))"><button type="button" class="btn" id="prev">Vorige</button><button type="button" class="btn hot" id="play" style="min-width:calc(92*var(--u))">Afspelen</button><button type="button" class="btn" id="next">Volgende</button><label class="check" style="margin-left:calc(8*var(--u))"><input type="checkbox" id="outline">Toon de gevonden vorm</label></div>
   </section>
-  <section class="list"><h2>Volgorde</h2><div id="strip"></div><p class="grey" style="margin-top:6px">Sleep een beeld om het te verplaatsen, of gebruik Alt met pijl omhoog of omlaag.</p></section>
+  <section class="list"><h2>Volgorde</h2><div id="strip"></div><p class="grey" style="margin-top:calc(6*var(--u))">Sleep een beeld om het te verplaatsen, of gebruik Alt met pijl omhoog of omlaag.</p></section>
   <div class="stack ctl">
     <section><h2>Match</h2>
       <div class="slide"><div><label for="tempo"><b>Tempo</b></label><span id="tempoL"></span></div><input id="tempo" type="range" min="1" max="12"><div class="grey"><span>rustig</span><span>snel</span></div></div>
       <div class="slide"><div><label for="align"><b>Uitlijnen</b></label><span id="alignL"></span></div><input id="align" type="range" min="0" max="100"><div class="grey"><span>origineel</span><span>precies</span></div></div>
-      <div class="slide"><div><label for="balance"><b>Volgorde op</b></label><span id="balanceL"></span></div><input id="balance" type="range" min="0" max="100"><div class="grey"><span>vorm</span><span>compositie</span></div></div>
+      <div class="slide"><div><label for="balance"><b>Zet op volgorde van</b></label><span id="balanceL"></span></div><input id="balance" type="range" min="0" max="100"><div class="grey"><span>vorm</span><span>compositie</span></div><p id="balanceX" class="grey" style="margin-top:calc(6*var(--u))"></p></div>
       <label class="check"><input type="checkbox" id="mirror"><b>Randen spiegelen</b></label><p class="grey" id="mirrorL"></p>
     </section>
     <section><h2>Uitvoer</h2>
-      <label class="check"><input type="checkbox" id="share"><b id="shareN"></b></label><p class="grey" id="shareL" style="margin:2px 0 6px;min-height:33px"></p>
-      <label class="check"><input type="checkbox" id="window"><b>Eigen venster</b></label><p class="grey" style="margin:2px 0 12px">Dubbelklik in dat venster voor volledig scherm.</p>
-      <label for="size" style="display:block;margin-bottom:4px">Formaat:</label><select id="size" class="field" style="padding:0 4px;margin-bottom:14px"><option value="0">1440 x 1080, 60 fps</option><option value="1">1920 x 1080, 60 fps</option><option value="2">3840 x 2160, 60 fps</option><option value="3">1080 x 1920, 60 fps</option></select>
+      <label class="check"><input type="checkbox" id="share"><b id="shareN"></b></label><p class="grey" id="shareL" style="margin:calc(2*var(--u)) 0 calc(6*var(--u));min-height:calc(33*var(--u))"></p>
+      <label class="check"><input type="checkbox" id="window"><b>Eigen venster</b></label><p class="grey" style="margin:calc(2*var(--u)) 0 calc(12*var(--u))">Dubbelklik in dat venster voor volledig scherm.</p>
+      <label for="size" style="display:block;margin-bottom:calc(4*var(--u))">Formaat:</label><select id="size" class="field" style="padding:0 calc(4*var(--u));margin-bottom:calc(14*var(--u))"><option value="0">1440 x 1080, 60 fps</option><option value="1">1920 x 1080, 60 fps</option><option value="2">3840 x 2160, 60 fps</option><option value="3">1080 x 1920, 60 fps</option></select>
       <button type="button" class="btn" id="rec"><i></i><span>Video opnemen</span></button>
-      <p id="recL" role="status" style="margin-top:8px"></p>
+      <p id="recL" role="status" style="margin-top:calc(8*var(--u))"></p>
     </section>
   </div>
 </main>
