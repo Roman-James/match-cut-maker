@@ -27,9 +27,17 @@ const EN = {
   'Klik op een beeld om het toch te gebruiken.': 'Click an image to use it anyway.', 'Toon één rij': 'Show one row', 'Toon alle #': 'Show all #',
   'Beelden met dezelfde vorm komen bij elkaar te staan.': 'Images with the same shape are grouped together.', 'Geen groepen bij deze stand. Zet de schuif losser.': 'No groups at this setting. Move the slider towards loose.',
   '# groep': '# group', '# groepen': '# groups', '# beeld past niet goed en staat uit.': '# image is a poor match and is off.', '# beelden passen niet goed en staan uit.': '# images are a poor match and are off.', 'Alle beelden passen.': 'All images match.',
-  'Vormen zoeken: # van #': 'Finding shapes: # of #', '# van # beelden gekozen': '# of # images chosen', 'Overgeslagen:': 'Skipped:', '# dubbel': '# duplicate', '# te klein': '# too small', '# onleesbaar': '# unreadable',
+  'Vormen zoeken: # van #.': 'Finding shapes: # of #.', Nog: 'Left:', '# van # beelden gekozen': '# of # images chosen', 'Overgeslagen:': 'Skipped:', '# dubbel': '# duplicate', '# te klein': '# too small', '# onleesbaar': '# unreadable',
   '# gekozen beeld kan niet in dit formaat, ook niet met gespiegelde randen.': '# chosen image does not fit this size, even with mirrored edges.', '# gekozen beelden kunnen niet in dit formaat, ook niet met gespiegelde randen.': '# chosen images do not fit this size, even with mirrored edges.',
   '# gekozen beeld kan niet zonder zwarte randen.': '# chosen image would show black edges.', '# gekozen beelden kunnen niet zonder zwarte randen.': '# chosen images would show black edges.',
+  // voorbeeld van een map of website
+  Voorbeeld: 'Preview', Gevonden: 'Found', 'Al eerder bekeken': 'Analysed before', 'Nog ophalen': 'To download', 'Dit duurt': 'This takes', '(die zijn meteen klaar)': '(these are ready right away)',
+  'Hoeveel beelden wil je gebruiken': 'How many images to use', 'Minder beelden gaat sneller. De app kiest ze verdeeld over de hele lijst.': 'Fewer images is faster. The app picks them evenly across the whole list.',
+  Start: 'Start', Annuleren: 'Cancel', 'Losse beelden en mappen': 'Loose images and folders', 'Map doorzoeken...': 'Searching folder...', 'Map doorzoeken... (#)': 'Searching folder... (#)', '# van #': '# of #',
+  'wordt gemeten...': 'measuring...', 'niet te schatten': 'cannot be estimated', 'een paar seconden': 'a few seconds', 'ongeveer # seconden': 'about # seconds', ongeveer: 'about', en: 'and', '# seconden': '# seconds',
+  '# minuut': '# minute', '# minuten': '# minutes', '# uur': '# hr', 'ongeveer # MB': 'about # MB', 'Deze beelden staan al in de lijst.': 'These images are already in the list.',
+  '# beeld staat al in de lijst en telt niet mee.': '# image is already in the list and is not counted.', '# beelden staan al in de lijst en tellen niet mee.': '# images are already in the list and are not counted.',
+  '# voorbeeld kon niet worden opgehaald.': '# sample could not be downloaded.', '# voorbeelden konden niet worden opgehaald.': '# samples could not be downloaded.',
   // live
   '# cut per seconde': '# cut per second', '# cuts per seconde': '# cuts per second',
   'Na elk beeld komt het beeld met de meest gelijke omtrek, zoals rond na rond.': 'Each image is followed by the one with the most similar outline, such as round after round.',

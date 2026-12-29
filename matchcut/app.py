@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from . import engine, library, scrape, shapes
+from .preview import Preview
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 UI = ROOT / "matchcut" / "ui"
@@ -53,7 +54,7 @@ class App:
         self.sockets: set = set()
         self.live = {"play": False, "tempo": 2, "align": 100, "dim": 0, "limit": 75, "balance": 20, "size": [1440, 1080], "mirror": False,
                      "share": False, "share_error": None, "window": False, "recording": False, "saving": False,
-                     "saved": None, "record_error": None, "current": None, "web": None, "web_error": None,
+                     "saved": None, "record_error": None, "current": None, "web": None, "web_error": None, "folder_error": None,
                      "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False}
         self.live |= load_settings()
         self.stats: dict = {}
@@ -68,9 +69,12 @@ class App:
         self.match: dict[str, int] = {}    # hoeveel procent elk beeld op zijn voorbeeld lijkt
         self.wanted: set[str] | None = None    # beelden uit de gekozen groepen; None is steeds de grootste groep
         self.web_round = 0
+        self.preview: Preview | None = None
+        self.coming = 0                    # beelden die nog van een website moeten komen
+        self.fetch_time = 0.0
         self.dirty = threading.Event()
         self.items_dirty = threading.Event()
-        self.worker = ThreadPoolExecutor(2)
+        self.worker = ThreadPoolExecutor(6)
         self.window = None
         self.library = library.Library(MODEL, self.library_changed)
         ctx = mp.get_context("spawn")
@@ -150,7 +154,12 @@ class App:
         lib = self.library
         with lib.lock:
             return {"items": [[i.id, i.name, i.on, i.state, self.match.get(i.id), bool(i.shape and i.shape.clear)] for i in lib.items.values()], "pending": lib.pending,
-                    "skipped": lib.skipped, "dropped": self.dropped, "groups": self.groups}
+                    "skipped": lib.skipped, "coming": self.coming, "left": self.left(), "dropped": self.dropped, "groups": self.groups}
+
+    def left(self):
+        """Hoeveel seconden het nog duurt. Ophalen en bekijken gaan tegelijk, dus de langste telt."""
+        look = self.library.left(self.coming)
+        return None if look is None else round(max(look, self.coming * self.fetch_time), 1)
 
     def fullscreen(self, on):
         """Een gemaximaliseerd venster eerst herstellen, anders is het na volledig scherm zijn gewone maat kwijt."""
@@ -311,8 +320,9 @@ class App:
             self.changed_choice(lib.items)
         elif do == "clear":
             self.web_round += 1
+            self.coming = 0
             self.manual = self.wanted = None
-            self.set(web=None, web_error=None)
+            self.set(web=None, web_error=None, folder_error=None)
             lib.clear()
         elif do == "fullscreen" and self.window:
             on = not self.live["full"] if v is None else bool(v)
@@ -323,10 +333,19 @@ class App:
             self.worker.submit(self.pick_folder)
         elif do == "web" and str(v).strip():
             self.web_round += 1
-            threading.Thread(target=self.fetch, args=(str(v), self.web_round), daemon=True).start()
+            threading.Thread(target=self.fetch, args=(str(v).strip(), self.web_round), daemon=True).start()
         elif do == "web_stop":
             self.web_round += 1
+            self.coming = 0
             self.set(web=None)
+            self.items_dirty.set()
+        elif do == "take" and self.preview:
+            self.preview.take = max(1, min(len(self.preview.entries), int(v)))
+            self.show_preview()
+        elif do == "begin" and self.preview and not self.preview.text:
+            self.begin(self.close_preview())
+        elif do == "cancel":
+            self.close_preview()
 
     def save_settings(self):
         SETTINGS.write_text(json.dumps({k: self.live[k] for k in ("dark", "lang")}), "utf-8")
@@ -356,34 +375,121 @@ class App:
         if found:
             self.open_paths([found if isinstance(found, str) else found[0]])
 
-    def open_paths(self, paths):
+    def open_paths(self, paths, ask=True):
+        """Een map krijgt eerst een voorbeeld; een paar losse beelden gaan meteen de lijst in."""
         from .images import EXTENSIONS
-        n, files = 0, []
+        paths = [Path(p) for p in paths]
+        folders = [p for p in paths if p.is_dir()]
+        files = [p for p in paths if p.suffix.lower() in EXTENSIONS and p.is_file()]
+        ask = ask and (bool(folders) or len(files) > 20)
+        view = None
+        if ask:
+            view = self.open_preview(Preview(self.library, str(folders[0]) if len(folders) == 1 and not files else "", self.show_preview))
+        last = [0.0]
+        def progress(n):
+            if view and time.monotonic() > last[0] + 0.2:
+                last[0] = time.monotonic()
+                view.text = f"Map doorzoeken... ({n})"
+                view.changed()
+        for p in folders:
+            files += self.library.find_files(p, progress, lambda: bool(view and view.stopped))
+        self.set(web_error=None, folder_error=None if files or view and view.stopped else "In deze map staan geen beelden.")
+        if not view:
+            self.manual = None
+            self.library.add(files)
+            return
+        if view.stopped:
+            return
+        view.fill(files)
+        if not view.entries:
+            self.close_preview()
+            if files:
+                self.set(folder_error="Deze beelden staan al in de lijst.")
+            return
+        self.show_preview()
+        view.measure()
+
+    # Voorbeeld ----------------------------------------------------------------------------
+    def open_preview(self, view: Preview) -> Preview:
+        self.close_preview()
+        self.preview = view
+        view.changed = lambda: self.preview is view and self.show_preview()
+        self.show_preview()
+        return view
+
+    def close_preview(self) -> Preview | None:
+        view, self.preview = self.preview, None
+        if view:
+            view.stopped = True
+        self.show_preview()
+        return view
+
+    def show_preview(self):
+        view = self.preview
+        self.push("preview", view.state() if view else None)
+
+    def begin(self, view: Preview):
+        chosen = [view.entries[i] for i in view.chosen()]
         self.manual = None
-        for p in map(Path, paths):
-            if p.is_dir():
-                n += self.library.add_folder(p)
-            elif p.suffix.lower() in EXTENSIONS and p.is_file():
-                files.append(p)
-        n += self.library.add(files) if files else 0
-        self.set(web_error=None if n or self.library.items else "In deze map staan geen beelden.")
+        if view.page:
+            self.fetch_time = view.fetch_time or 0.0
+            self.web_round += 1
+            self.set(web=f"Beelden ophalen: 0 van {len(chosen)}", web_error=None)
+            threading.Thread(target=self.fetch_page, args=(view.page, chosen, self.web_round), daemon=True).start()
+        else:
+            self.worker.submit(self.library.add, chosen)
+
+    def web_work(self, round_, work):
+        """Draait een stap voor een website en zet een fout netjes in beeld."""
+        error = None
+        try:
+            work()
+        except scrape.ScrapeError as e:
+            error = str(e)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            error = "Het ophalen is mislukt."
+        if round_ == self.web_round:
+            self.coming = 0
+            self.set(web=None, web_error=error)
+            self.items_dirty.set()
 
     def fetch(self, url, round_):
         same = lambda: round_ == self.web_round
         self.set(web="Pagina openen...", web_error=None)
-        try:
-            self.manual = None
-            scrape.scrape(url, library.HOME, lambda t: same() and self.set(web=t), lambda f: same() and self.library.add([f]), lambda: not same())
+        def work():
+            page = scrape.find(url, library.HOME, lambda t: same() and self.set(web=t), lambda: not same())
+            if not page or not same():
+                return
+            view = Preview(self.library, url, self.show_preview, page)
+            view.fill(page.todo)
+            if not view.entries:
+                raise scrape.ScrapeError("Deze beelden staan al in de lijst.")
+            self.open_preview(view)
+            self.worker.submit(self.measure_page, view)
+        self.web_work(round_, work)
+
+    def measure_page(self, view):
+        view.measure()
+        if self.preview is view and view.failed == len(view.entries):
+            self.close_preview()
+            self.set(web_error=scrape.NOTHING)
+
+    def fetch_page(self, page, todo, round_):
+        same = lambda: round_ == self.web_round
+        self.coming = len(todo)
+        start = time.monotonic()
+        def progress(n):
             if same():
-                self.set(web=None)
-        except scrape.ScrapeError as e:
-            if same():
-                self.set(web=None, web_error=str(e))
-        except Exception:
-            import traceback
-            traceback.print_exc()
-            if same():
-                self.set(web=None, web_error="Het ophalen is mislukt.")
+                self.coming = len(todo) - n
+                if n > 3:
+                    self.fetch_time = (time.monotonic() - start) / n
+                self.set(web=f"Beelden ophalen: {n} van {len(todo)}")
+        def work():
+            if not page.fetch(todo, progress, lambda f: same() and self.library.add([f]), lambda: not same()):
+                raise scrape.ScrapeError(scrape.NOTHING)
+        self.web_work(round_, work)
 
     # Webserver, alleen bereikbaar vanaf deze computer en met de sleutel van deze sessie --------
     async def serve(self, ready):
@@ -424,10 +530,21 @@ class App:
             r.headers["Cache-Control"] = "max-age=86400"
             return r
 
+        async def sample(req):
+            """Een voorbeeldbeeld, klein gemaakt. Alleen beelden uit het open voorbeeld zijn op te vragen."""
+            view, n = self.preview, int(req.match_info["n"])
+            if not view or req.match_info["key"] != view.key or n >= len(view.samples):
+                raise web.HTTPNotFound()
+            try:
+                data = await asyncio.get_running_loop().run_in_executor(self.worker, self.library.thumb, view.samples[n])
+            except Exception:
+                raise web.HTTPNotFound()
+            return web.Response(body=data, content_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
         async def socket(req):
             ws = web.WebSocketResponse(heartbeat=20, max_msg_size=2 ** 22)
             await ws.prepare(req)
-            for kind, data in (("live", self.live), ("items", self.items()), ("sequence", self.seq()), ("cut", self.live["current"])):
+            for kind, data in (("live", self.live), ("items", self.items()), ("sequence", self.seq()), ("cut", self.live["current"]), ("preview", self.preview.state() if self.preview else None)):
                 await ws.send_str(json.dumps({"kind": kind, "data": data}))
             self.sockets.add(ws)
             try:
@@ -445,6 +562,7 @@ class App:
         app = web.Application(middlewares=[guard])
         app.router.add_get("/{token}/ws", socket)
         app.router.add_get("/{token}/img/{id}/{kind}", image)
+        app.router.add_get("/{token}/voorbeeld/{key}/{n:[0-9]+}", sample)
         app.router.add_get("/{token}/{name:[a-z.]*}", file)
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
@@ -478,7 +596,7 @@ def main():
     app = App()
     app.start_server()
     if a.map:
-        app.open_paths([a.map])
+        app.open_paths([a.map], ask=False)
     if a.zonder_venster:
         print(app.url, flush=True)
         try:

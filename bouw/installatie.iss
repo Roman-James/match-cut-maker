@@ -1,7 +1,7 @@
 [Setup]
 AppId={{6E0C2C33-5B1D-4F0E-9C35-4D61A7A3F2B1}
 AppName=Match cut maker
-AppVersion=0.3
+AppVersion=0.4
 DefaultDirName={autopf}\Match cut maker
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes

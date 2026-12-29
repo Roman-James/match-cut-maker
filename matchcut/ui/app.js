@@ -8,19 +8,69 @@ let items = { items: [], pending: 0, skipped: {}, dropped: [], groups: [] }, cur
 // Verbinding -----------------------------------------------------------------------------
 const send = (what, v, more) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ do: what, v, ...more }));
 const on = {
-  live(d) { Object.assign(live, d); if (d.lang) speak(d.lang); showLive(); if (d.lang) trim(); },
+  live(d) { Object.assign(live, d); if (d.lang) speak(d.lang); showLive(); if (d.lang) { showItems(); showPreview(); } },
   items(d) { items = d; showItems(); },
   sequence(d) {
     seq.size = d.size; seq.list = d.list; seq.at = new Map(d.list.map((s, i) => [s.id, i]));
     showStrip(); fitCanvas(); preload(); draw();
   },
   cut(d) { current = d; mark(); draw(); preload(); },
+  preview(d) { pv = d; showPreview(); },
 };
 function connect() {
   ws = new WebSocket(location.href.replace(/^http/, 'ws').replace(/[^/]*$/, 'ws'));
   ws.onmessage = (e) => { const m = JSON.parse(e.data); on[m.kind]?.(m.data); };
   ws.onclose = () => setTimeout(connect, 500);
 }
+
+// Voorbeeld van een map of website ---------------------------------------------------------
+let pv = null, viewKey = '', taking = false, focused = false;
+function duration(s) {
+  if (s < 5) return tr('een paar seconden');
+  if (s < 55) return tr(`ongeveer ${Math.round(s / 5) * 5} seconden`);
+  if (s < 300) {
+    const t = Math.round(s / 10) * 10, m = Math.floor(t / 60), r = t % 60, min = plural(m, 'minuut', 'minuten');
+    return r ? `${tr('ongeveer')} ${min} ${tr('en')} ${tr(`${r} seconden`)}` : `${tr('ongeveer')} ${min}`;
+  }
+  const m = Math.round(s / 60), h = Math.floor(m / 60), r = m % 60;
+  if (!h) return `${tr('ongeveer')} ${plural(m, 'minuut', 'minuten')}`;
+  return `${tr('ongeveer')} ${tr(`${h} uur`)}${r ? ` ${tr('en')} ${plural(r, 'minuut', 'minuten')}` : ''}`;
+}
+function showPreview() {
+  const d = $('preview'), v = pv;
+  if (!v) { if (d.open) d.close(); viewKey = ''; return; }
+  if (viewKey !== v.key) { viewKey = v.key; taking = focused = false; $('pvPics').replaceChildren(); }
+  $('pvName').textContent = v.web ? v.name : v.name.split(/[\\/]/).filter(Boolean).pop() || tr('Losse beelden en mappen');
+  $('pvName').title = v.name;
+  $('pvText').hidden = !v.text; $('pvText').textContent = tr(v.text || '');
+  $('pvBody').hidden = !!v.text; $('pvGo').hidden = !!v.text;
+  if (!v.text) {
+    const pics = $('pvPics'), want = v.measuring ? Math.min(8, v.total) : v.samples;
+    while (pics.children.length < want) pics.append(el('span'));
+    while (pics.children.length > want) pics.lastChild.remove();
+    for (let n = 0; n < v.samples; n++) if (!pics.children[n].firstChild) pics.children[n].append(el('img', { src: `voorbeeld/${v.key}/${n}`, alt: '', onerror() { this.remove(); } }));
+    $('pvTotal').textContent = plural(v.total, 'beeld', 'beelden');
+    $('pvKnown').textContent = `${v.known} ${tr('(die zijn meteen klaar)')}`;
+    $('pvKnown').hidden = $('pvKnownT').hidden = !v.known;
+    const mb = v.bytes / 1e6;
+    $('pvLoad').textContent = plural(v.away, 'beeld', 'beelden') + (v.bytes ? `, ${tr(`ongeveer ${mb < 10 ? Math.max(1, Math.round(mb)) : Math.round(mb / 5) * 5} MB`)}` : '');
+    $('pvLoad').hidden = $('pvLoadT').hidden = !v.away;
+    $('pvTime').textContent = v.seconds == null ? tr(v.measuring ? 'wordt gemeten...' : 'niet te schatten') : duration(v.seconds) + (v.measuring ? ` (${tr('wordt gemeten...')})` : '');
+    $('pvSlide').hidden = v.total <= 10;
+    const t = $('pvTake'); t.max = v.total; t.min = Math.min(5, v.total);
+    if (!taking) t.value = v.take;
+    $('pvTakeL').textContent = tr(`${v.take} van ${v.total}`);
+    const note = [v.present && plural(v.present, 'beeld staat al in de lijst en telt niet mee.', 'beelden staan al in de lijst en tellen niet mee.'), v.failed && plural(v.failed, 'voorbeeld kon niet worden opgehaald.', 'voorbeelden konden niet worden opgehaald.')].filter(Boolean);
+    $('pvNote').textContent = note.join(' ');
+  }
+  if (!d.open) d.showModal();
+  if (!v.text && !focused) { focused = true; $('pvGo').focus(); }
+}
+$('pvTake').oninput = (e) => { taking = true; send('take', +e.target.value); };
+$('pvTake').onchange = () => { taking = false; };
+$('pvGo').onclick = () => send('begin');
+$('pvNo').onclick = () => send('cancel');
+$('preview').oncancel = (e) => { e.preventDefault(); send('cancel'); };
 
 // Schermen -------------------------------------------------------------------------------
 function tab(name) {
@@ -113,10 +163,11 @@ function showItems() {
       : `${plural(groups.length, 'groep', 'groepen')}. ${loose.length ? plural(loose.length, 'beeld past niet goed en staat uit.', 'beelden passen niet goed en staan uit.') : tr('Alle beelden passen.')}`;
   const total = items.items.length, fits = chosen - out.size;
   $('empty').hidden = total > 0;
-  $('busy').hidden = !pending;
-  if (pending) {
-    $('busy').querySelector('span').textContent = tr(`Vormen zoeken: ${ready} van ${total}`);
-    $('busy').querySelector('i').style.width = `${total ? 100 * ready / total : 0}%`;
+  const all = total + items.coming, working = pending || items.coming;
+  $('busy').hidden = !working;
+  if (working) {
+    $('busy').querySelector('span').textContent = `${tr(`Vormen zoeken: ${ready} van ${all}.`)}${items.left == null ? '' : ` ${tr('Nog')} ${duration(items.left)}.`}`;
+    $('busy').querySelector('i').style.width = `${all ? 100 * ready / all : 0}%`;
   }
   $('count').textContent = tr(`${chosen} van ${total} beelden gekozen`);
   const why = ['dubbel', 'te klein', 'onleesbaar'].map((w, i) => { const n = skipped[['dubbel', 'klein', 'fout'][i]]; return n && tr(`${n} ${w}`); }).filter(Boolean);
@@ -157,6 +208,7 @@ function showLive() {
   r.replaceChildren(l.record_error ? `${tr('Opnemen mislukt:')} ${tr(l.record_error)}` : l.saving ? tr('Video bewaren...') : '');
   if (l.saved && !l.record_error) r.append(`${tr('Bewaard als')} ${l.saved.split(/[\\/]/).pop()}. `, el('button', { type: 'button', className: 'link', textContent: tr('Toon in map'), onclick: () => send('reveal') }));
   $('webgo').textContent = tr(l.web ? 'Stoppen' : 'Beelden ophalen');
+  $('folderE').hidden = !l.folder_error; $('folderE').textContent = tr(l.folder_error || '');
   const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = tr(l.web || l.web_error || ''); w.className = l.web ? '' : 'warn';
   $('fatal').hidden = !l.fatal; $('fatal').textContent = tr(l.fatal || '');
   $('full').textContent = tr(l.full ? 'Venster (F11)' : 'Volledig scherm (F11)');
@@ -219,6 +271,7 @@ $('rec').onclick = () => send('record', !live.recording);
 $('full').onclick = () => send('fullscreen');
 document.addEventListener('keydown', (e) => {
   if (e.key === 'F11') { e.preventDefault(); if (!e.repeat) send('fullscreen'); return; }
+  if ($('preview').open) return;
   if (e.key === 'Escape' && live.full) { send('fullscreen', false); return; }
   const typing = e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && /^(text|number)$/.test(e.target.type));
   if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === '1' || e.key === '2')) { tab(e.key === '1' ? 'beelden' : 'live'); return; }

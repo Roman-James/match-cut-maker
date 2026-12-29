@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -36,6 +37,9 @@ FIND = r"""() => {
   document.querySelectorAll('body *').forEach(e => { const b = getComputedStyle(e).backgroundImage, m = b && b.match(/url\(["']?(http[^"')]+)/), r = m && e.getBoundingClientRect(); if (m && r.width >= 200 && r.height >= 200) out.push({urls: [m[1]], w: r.width, h: r.height, k: 'css'}) });
   return out;
 }"""
+
+
+NOTHING = "De beelden op deze pagina konden niet worden opgehaald. Sla ze zelf op in een map en kies die map."
 
 
 class ScrapeError(Exception):
@@ -75,8 +79,86 @@ def larger(u: str) -> list[str]:
     return out + [u]
 
 
-def scrape(url: str, home: Path, progress, found, stopped=lambda: False) -> list[Path]:
-    """Haalt de beelden op en geeft de opgeslagen bestanden terug."""
+def key(u: str) -> str:
+    return hashlib.sha1(u.encode()).hexdigest()[:6]
+
+
+class Page:
+    """De gevonden beelden van een pagina. `todo` heeft per beeld een rij links, de beste eerst."""
+
+    def __init__(self, url, host, folder, agent, todo):
+        self.url, self.host, self.folder, self.agent, self.todo = url, host, folder, agent, todo
+        self.saved = {f.stem[-6:]: f for f in folder.iterdir() if f.suffix != ".part"}
+        self.hurry = self.stop = 0.0
+        self.busy = threading.Lock()
+
+    def local(self, urls) -> Path | None:
+        return next((self.saved[k] for u in urls for v in larger(u) if (k := key(v)) in self.saved), None)
+
+    def fetch(self, todo, progress, found, stopped=lambda: False) -> int:
+        """Haalt beelden op, meldt hoeveel er geweest zijn en geeft elk bestand door. Geeft het aantal gelukte terug."""
+        good = 0
+        with self.busy, ThreadPoolExecutor(4) as ex:
+            self.hurry = time.monotonic() + 25     # daarna geen extra pagina's meer openen voor grotere beelden
+            self.stop = time.monotonic() + 60 + 5 * len(todo)
+            for n, f in enumerate((j.result() for j in as_completed([ex.submit(self.load, t, stopped) for t in todo])), 1):
+                progress(n)
+                if f and not stopped():
+                    good += 1
+                    found(f)
+        return good
+
+    def _get(self, u, stopped, patient=True):
+        if urlparse(u).scheme not in ("http", "https"):
+            return None
+        req = urllib.request.Request(u, headers={"User-Agent": self.agent, "Referer": self.url, "Accept": "image/*"})
+        for _ in range(4 if patient else 1):
+            if stopped() or time.monotonic() > self.stop:
+                return None
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    return r.read(MAX_BYTES + 1)
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 503):       # te druk: even wachten zoals de site vraagt
+                    return None
+                if not patient:                    # de site vindt de extra pagina's te veel: ermee ophouden
+                    self.hurry = 0
+                    return None
+                wait = e.headers.get("Retry-After", "")
+                time.sleep(min(10, max(1, int(wait))) if wait.isdigit() else 2)
+            except Exception:
+                return None
+        return None
+
+    def load(self, urls, stopped) -> Path | None:
+        """Haalt één beeld op, of neemt het bestand van een vorige keer."""
+        if f := self.local(urls):
+            return f
+        tries = [v for u in urls for v in larger(u)]
+        for n, u in enumerate(tries):
+            last = n == len(tries) - 1
+            if not last and time.monotonic() > self.hurry and not PICTURE.search(urlparse(u).path):
+                continue
+            data = self._get(u, stopped, last)
+            if data and re.match(rb"\s*<(!doctype|html)", data[:200], re.I):
+                # link naar de pagina van een beeld: neem het grote beeld dat die pagina zelf aanwijst
+                m = re.search(rb'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', data)
+                data = self._get(urljoin(u, html.unescape(m[1].decode("utf-8", "replace"))), stopped) if m else None
+            if data is None:
+                continue
+            ext = KIND.get(data[:2]) or (".webp" if data[8:12] == b"WEBP" else ".avif" if data[4:8] == b"ftyp" else None)
+            if not ext or len(data) > MAX_BYTES or len(data) < 3000:
+                continue
+            stem = re.sub(r"[^\w-]+", "_", unquote(urlparse(u).path).rsplit("/", 1)[-1].rsplit(".", 1)[0])[:40] or "beeld"
+            f = self.folder / f"{stem}_{key(u)}{ext}"
+            f.write_bytes(data)
+            self.saved[key(u)] = f
+            return f
+        return None
+
+
+def find(url: str, home: Path, progress, stopped=lambda: False) -> Page | None:
+    """Zoekt welke beelden er op een pagina staan, zonder ze op te halen. Geeft None na stoppen."""
     from playwright.sync_api import Error, sync_playwright
     url = url.strip()
     if not re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I):
@@ -108,7 +190,7 @@ def scrape(url: str, home: Path, progress, found, stopped=lambda: False) -> list
                 height = 0
                 for n in range(25):        # naar beneden bladeren, zodat ook late beelden laden
                     if stopped():
-                        return []
+                        return None
                     page.mouse.wheel(0, 1600)
                     page.wait_for_timeout(250)
                     y, new = page.evaluate("[scrollY + innerHeight, document.documentElement.scrollHeight]")
@@ -122,65 +204,4 @@ def scrape(url: str, home: Path, progress, found, stopped=lambda: False) -> list
             browser.close()
     if not todo:
         raise ScrapeError("Op deze pagina staan geen bruikbare beelden.")
-    done = [0]
-
-    hurry = time.monotonic() + 25          # daarna geen extra pagina's meer openen voor grotere beelden
-    stop = hurry + 35
-
-    def get(u, patient=True):
-        nonlocal hurry
-        if urlparse(u).scheme not in ("http", "https"):
-            return None
-        req = urllib.request.Request(u, headers={"User-Agent": agent, "Referer": url, "Accept": "image/*"})
-        for _ in range(4 if patient else 1):
-            if stopped() or time.monotonic() > stop:
-                return None
-            try:
-                with urllib.request.urlopen(req, timeout=20) as r:
-                    return r.read(MAX_BYTES + 1)
-            except urllib.error.HTTPError as e:
-                if e.code not in (429, 503):       # te druk: even wachten zoals de site vraagt
-                    return None
-                if not patient:                    # de site vindt de extra pagina's te veel: ermee ophouden
-                    hurry = 0
-                    return None
-                wait = e.headers.get("Retry-After", "")
-                time.sleep(min(10, max(1, int(wait))) if wait.isdigit() else 2)
-            except Exception:
-                return None
-        return None
-
-    def load(urls):
-        tries = [v for u in urls for v in larger(u)]
-        for n, u in enumerate(tries):
-            last = n == len(tries) - 1
-            if not last and time.monotonic() > hurry and not PICTURE.search(urlparse(u).path):
-                continue
-            data = get(u, last)
-            if data and re.match(rb"\s*<(!doctype|html)", data[:200], re.I):
-                # link naar de pagina van een beeld: neem het grote beeld dat die pagina zelf aanwijst
-                m = re.search(rb'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', data)
-                data = get(urljoin(u, html.unescape(m[1].decode("utf-8", "replace")))) if m else None
-            if data is None:
-                continue
-            ext = KIND.get(data[:2]) or (".webp" if data[8:12] == b"WEBP" else ".avif" if data[4:8] == b"ftyp" else None)
-            if not ext or len(data) > MAX_BYTES or len(data) < 3000:
-                continue
-            stem = re.sub(r"[^\w-]+", "_", unquote(urlparse(u).path).rsplit("/", 1)[-1].rsplit(".", 1)[0])[:40] or "beeld"
-            f = folder / f"{stem}_{hashlib.sha1(u.encode()).hexdigest()[:6]}{ext}"
-            if not f.exists():
-                f.write_bytes(data)
-            return f
-        return None
-
-    files = []
-    with ThreadPoolExecutor(4) as ex:
-        for f in (j.result() for j in as_completed([ex.submit(load, t) for t in todo])):
-            done[0] += 1
-            progress(f"Beelden ophalen: {done[0]} van {len(todo)}")
-            if f:
-                files.append(f)
-                found(f)
-    if not files:
-        raise ScrapeError("De beelden op deze pagina konden niet worden opgehaald. Sla ze zelf op in een map en kies die map.")
-    return list(dict.fromkeys(files))
+    return Page(url, host, folder, agent, todo)

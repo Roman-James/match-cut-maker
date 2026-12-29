@@ -21,7 +21,7 @@
 
 <main id="beelden">
   <div class="stack side">
-    <section><h2>Van je computer</h2><p style="margin-bottom:calc(10*var(--u))">Sleep een map hierheen of kies er een.</p><button type="button" class="btn" id="folder">Map kiezen...</button></section>
+    <section><h2>Van je computer</h2><p style="margin-bottom:calc(10*var(--u))">Sleep een map hierheen of kies er een.</p><button type="button" class="btn" id="folder">Map kiezen...</button><p id="folderE" class="warn" role="status" style="margin-top:calc(10*var(--u))" hidden></p></section>
     <section><h2>Van een website</h2>
       <form id="webform"><label for="url" style="display:block;margin-bottom:calc(4*var(--u))">Plak een link:</label><input id="url" class="field" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://" style="margin-bottom:calc(10*var(--u))"><button class="btn" id="webgo">Beelden ophalen</button></form>
       <p id="webstate" role="status" style="margin-top:calc(10*var(--u))" hidden></p>
@@ -64,6 +64,23 @@
     </section>
   </div>
 </main>
+<dialog id="preview" aria-labelledby="pvT">
+  <h2 id="pvT">Voorbeeld</h2>
+  <p id="pvName"></p>
+  <p id="pvText" role="status"></p>
+  <div id="pvBody">
+    <div id="pvPics"></div>
+    <dl>
+      <dt>Gevonden</dt><dd id="pvTotal"></dd>
+      <dt id="pvKnownT">Al eerder bekeken</dt><dd id="pvKnown"></dd>
+      <dt id="pvLoadT">Nog ophalen</dt><dd id="pvLoad"></dd>
+      <dt class="time">Dit duurt</dt><dd class="time" id="pvTime" aria-live="polite"></dd>
+    </dl>
+    <div class="slide" id="pvSlide"><div><label for="pvTake"><b>Hoeveel beelden wil je gebruiken</b></label><span id="pvTakeL"></span></div><input id="pvTake" type="range" min="2" max="10"><p class="grey">Minder beelden gaat sneller. De app kiest ze verdeeld over de hele lijst.</p></div>
+    <p id="pvNote" class="grey"></p>
+  </div>
+  <div class="row"><button type="button" class="btn hot big" id="pvGo">Start</button><button type="button" class="btn big" id="pvNo">Annuleren</button></div>
+</dialog>
 <script src="taal.js"></script>
 <script src="app.js"></script>
 </body>
