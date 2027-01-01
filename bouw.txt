@@ -1,0 +1,122 @@
+Downloading cpython-3.12.16-macos-aarch64-none (download) (21.7MiB)
+ Downloaded cpython-3.12.16-macos-aarch64-none (download)
+Using CPython 3.12.16
+Creating virtual environment at: .venv
+Resolved 67 packages in 1ms
+Downloading pillow (4.6MiB)
+Downloading pyinstaller (1.0MiB)
+Downloading pygments (1.2MiB)
+Downloading opencv-python-headless (46.1MiB)
+Downloading rawpy (2.0MiB)
+Downloading onnxruntime (21.5MiB)
+Downloading pyopengl (3.0MiB)
+Downloading playwright (46.7MiB)
+Downloading pyobjc-core (6.1MiB)
+Downloading numpy (5.6MiB)
+Downloading imageio-ffmpeg (21.6MiB)
+   Building proxy-tools==0.1.0
+ Downloaded pyinstaller
+ Downloaded rawpy
+ Downloaded pygments
+ Downloaded pillow
+ Downloaded numpy
+ Downloaded pyobjc-core
+ Downloaded pyopengl
+ Downloaded imageio-ffmpeg
+ Downloaded onnxruntime
+ Downloaded opencv-python-headless
+ Downloaded playwright
+      Built proxy-tools==0.1.0
+Prepared 48 packages in 3.31s
+Installed 48 packages in 199ms
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aiosignal==1.4.0
+ + altgraph==0.17.5
+ + attrs==26.1.0
+ + bottle==0.13.5
+ + flatbuffers==26.12.11
+ + frozenlist==1.8.0
+ + glcontext==3.3.0
+ + glfw==2.11.1
+ + greenlet==3.5.6
+ + idna==3.22
+ + imageio-ffmpeg==0.8.2
+ + iniconfig==2.3.1
+ + macholib==1.16.4
+ + moderngl==5.13.0
+ + multidict==7.3.0
+ + numpy==2.6.0
+ + onnxruntime==1.32.0
+ + opencv-python-headless==5.0.0.93
+ + packaging==26.4
+ + pi-heif==1.4.0
+ + pillow==13.0.0
+ + playwright==1.66.1
+ + pluggy==1.7.0
+ + propcache==0.5.4
+ + protobuf==7.37.1
+ + proxy-tools==0.1.0
+ + pygments==2.21.1
+ + pyinstaller==6.22.3
+ + pyinstaller-hooks-contrib==2026.11
+ + pyobjc-core==12.2.2
+ + pyobjc-framework-cocoa==12.2.2
+ + pyobjc-framework-coreml==12.2.2
+ + pyobjc-framework-metal==12.2.2
+ + pyobjc-framework-quartz==12.2.2
+ + pyobjc-framework-security==12.2.2
+ + pyobjc-framework-uniformtypeidentifiers==12.2.2
+ + pyobjc-framework-vision==12.2.2
+ + pyobjc-framework-webkit==12.2.2
+ + pyopengl==3.1.10
+ + pytest==9.2.0
+ + pywebview==6.2.1
+ + rawpy==0.28.0
+ + setuptools==84.2.1
+ + syphon-python==0.2.0
+ + typing-extensions==4.16.0
+ + yarl==1.25.1
+Model ophalen (115 MB)...
+Model ophalen (89 MB)...
+De modellen staan klaar.
+Downloading Chrome Headless Shell 161.0.8219.4 (playwright chromium-headless-shell v1260) from https://cdn.playwright.dev/builds/cft/161.0.8219.4/mac-arm64/chrome-headless-shell-mac-arm64.zip
+|                                                                                |   0% of 103 MiB
+|■■■■■■■■                                                                        |  10% of 103 MiB
+|■■■■■■■■■■■■■■■■                                                                |  20% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 103 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 103 MiB
+Chrome Headless Shell 161.0.8219.4 (playwright chromium-headless-shell v1260) downloaded to /Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/driver/package/.local-browsers/chromium_headless_shell-1260
+Downloading FFmpeg (playwright ffmpeg v1013) from https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1013/ffmpeg-mac-arm64.zip
+|                                                                                |   1% of 1.4 MiB
+|■■■■■■■■                                                                        |  10% of 1.4 MiB
+|■■■■■■■■■■■■■■■■                                                                |  20% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  51% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  71% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  81% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 1.4 MiB
+|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 1.4 MiB
+FFmpeg (playwright ffmpeg v1013) downloaded to /Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/driver/package/.local-browsers/ffmpeg-1013
+............                                                             [100%]
+12 passed in 1.29s
+147 WARNING: Failed to collect submodules for 'onnxruntime.quantization' because importing 'onnxruntime.quantization' raised: ModuleNotFoundError: No module named 'onnx'
+126 WARNING: Failed to collect submodules for 'OpenGL.raw.GLES3' because importing 'OpenGL.raw.GLES3' raised: AttributeError: 'DarwinPlatform' object has no attribute 'GLES2'
+1095 WARNING: Expected Tk Togl installation in /Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/OpenGL/Tk/togl-darwin-64
+1119 ERROR: Failure loading Togl package: can't find package Togl, on debian systems this is provided by `libtogl2`
+19472 WARNING: Library libcuda.so.1 required via ctypes not found
+51083 WARNING: Error while signing the bundle: codesign command (['/usr/bin/codesign', '-s', '-', '--force', '--all-architectures', '--timestamp', '--deep', '/Users/runner/work/match-cut-maker/match-cut-maker/dist/Match cut maker.app']) failed with error code 1!
+output: /Users/runner/work/match-cut-maker/match-cut-maker/dist/Match cut maker.app: replacing existing signature
+/Users/runner/work/match-cut-maker/match-cut-maker/dist/Match cut maker.app: unsealed contents present in the root directory of an embedded framework
+In subcomponent: /Users/runner/work/match-cut-maker/match-cut-maker/dist/Match cut maker.app/Contents/Frameworks/syphon/libs/Syphon.framework
+
+51083 WARNING: You will need to sign the bundle manually!
+dist/Match cut maker.app: replacing existing signature
