@@ -3,7 +3,7 @@ import json, os, re, subprocess, sys, threading, time, traceback, shutil, platfo
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-R = Path(__file__).resolve().parents[1]; U = R / "uit"; U.mkdir(exist_ok=True); F = R / "proef/fotos"
+R = Path(__file__).resolve().parents[1]; U = R / "uit"; U.mkdir(exist_ok=True); F = R / "proef/fotos"; sys.path.insert(0, str(R))
 sh = lambda *a, **k: subprocess.run(a, capture_output=True, text=True, **k)
 def step(f):
     print(f"\n=== {f.__name__}", flush=True); t = time.time()
@@ -17,7 +17,7 @@ def info():
     for f in (R / "dist").iterdir(): print(f.name, sh("du", "-sh", str(f)).stdout.split()[0])
 
 def install():
-    print(sh("hdiutil", "attach", "-nobrowse", str(R / "dist/Match-cut-maker-Mac.dmg")).stdout[-200:])
+    print(sh("hdiutil", "attach", "-nobrowse", str(next((R / "dist").glob("*.dmg")))).stdout[-200:])
     V = Path("/Volumes/Match cut maker"); print(list(V.iterdir())); APP.parent.mkdir(exist_ok=True)
     print(sh("ditto", str(V / APP.name), str(APP))); sh("hdiutil", "detach", str(V))
     r = sh("codesign", "--verify", "--deep", "--strict", "-v", str(APP)); print(r.returncode, r.stderr[-400:])
