@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -47,7 +48,7 @@ class ScrapeError(Exception):
 
 
 def launch(p):
-    for channel in ("msedge", "chrome", None):
+    for channel in ((None, "chrome", "msedge") if sys.platform == "darwin" else ("msedge", "chrome", None)):    # de Mac-app heeft er zelf een bij zich
         try:
             return p.chromium.launch(channel=channel, headless=True)
         except Exception:

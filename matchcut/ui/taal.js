@@ -2,7 +2,7 @@
 // Nederlands is de brontekst. Een # staat voor een getal; die komen in dezelfde volgorde terug.
 const EN = {
   // vast
-  'Volledig scherm (F#)': 'Full screen (F#)', 'Venster (F#)': 'Window (F#)', 'Witte versie': 'White version', 'Zwarte versie': 'Black version',
+  'Volledig scherm': 'Full screen', Venster: 'Window', 'Volledig scherm (F#)': 'Full screen (F#)', 'Venster (F#)': 'Window (F#)', 'Witte versie': 'White version', 'Zwarte versie': 'Black version',
   Stappen: 'Steps', 'Toets #': 'Key #', '#. Beelden': '#. Images', '#. Live': '#. Live',
   'Van je computer': 'From your computer', 'Sleep een map hierheen of kies er een.': 'Drag a folder here or choose one.', 'Map kiezen...': 'Choose folder...',
   'Van een website': 'From a website', 'Plak een link:': 'Paste a link:', 'Beelden ophalen': 'Get images', Stoppen: 'Stop',

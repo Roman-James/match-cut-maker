@@ -230,7 +230,7 @@ function showLive() {
   $('folderE').hidden = !l.folder_error; $('folderE').textContent = tr(l.folder_error || '');
   const w = $('webstate'); w.hidden = !l.web && !l.web_error; w.textContent = tr(l.web || l.web_error || ''); w.className = l.web ? '' : 'warn';
   $('fatal').hidden = !l.fatal; $('fatal').textContent = tr(l.fatal || '');
-  $('full').textContent = tr(l.full ? 'Venster (F11)' : 'Volledig scherm (F11)');
+  $('full').textContent = tr((l.full ? 'Venster (F11)' : 'Volledig scherm (F11)').slice(0, l.mac ? -6 : undefined));
   $('dark').textContent = tr(l.dark ? 'Witte versie' : 'Zwarte versie'); document.documentElement.classList.toggle('donker', !!l.dark);
   showSizes();
   if (items.items.length) showItems();

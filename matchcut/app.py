@@ -37,6 +37,9 @@ def load_settings() -> dict:
         name = ctypes.create_unicode_buffer(85)
         ctypes.windll.kernel32.GetUserDefaultLocaleName(name, 85)
         region = name.value
+    elif sys.platform == "darwin":         # een app uit de Finder krijgt geen taal mee in de omgeving
+        import Foundation
+        region = str((Foundation.NSLocale.preferredLanguages() or [region])[0])
     look = {"dark": False, "lang": "nl" if region.lower().startswith(("nl", "dutch")) else "en",
             "filters": dict(kinds.FILTERS)}
     try:
@@ -60,7 +63,7 @@ class App:
         self.live = {"play": False, "tempo": 2, "align": 100, "dim": 0, "limit": 75, "balance": 20, "size": [1440, 1080], "mirror": False,
                      "share": False, "share_error": None, "window": False, "recording": False, "saving": False,
                      "saved": None, "record_error": None, "current": None, "web": None, "web_error": None, "folder_error": None,
-                     "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False}
+                     "share_name": "Syphon" if sys.platform == "darwin" else "Spout", "arranging": False, "fatal": None, "full": False, "mac": sys.platform == "darwin"}
         self.live |= load_settings()
         self.reasons: dict[str, str] = {}  # beelden die een filter weglaat, met de reden
         self.stats: dict = {}
@@ -170,6 +173,15 @@ class App:
 
     def fullscreen(self, on):
         """Een gemaximaliseerd venster eerst herstellen, anders is het na volledig scherm zijn gewone maat kwijt."""
+        if sys.platform == "darwin":       # de groene knop kan het venster al groot of klein hebben gemaakt
+            from PyObjCTools import AppHelper
+            win = self.window.native
+            def turn():
+                if bool(win.styleMask() & 1 << 14) != on:
+                    win.setCollectionBehavior_(1 << 7)
+                    win.toggleFullScreen_(None)
+            AppHelper.callAfter(turn)
+            return
         if on:
             self.was_max = sys.platform == "win32" and str(self.window.native.WindowState) == "Maximized"
             if self.was_max:
@@ -372,7 +384,13 @@ class App:
         SETTINGS.write_text(json.dumps({k: self.live[k] for k in ("dark", "lang", "filters")}), "utf-8")
 
     def title_bar(self):
-        """Laat de titelbalk van Windows meekleuren."""
+        """Laat de titelbalk meekleuren."""
+        if sys.platform == "darwin" and self.window:
+            import AppKit
+            from PyObjCTools import AppHelper
+            look = AppKit.NSAppearance.appearanceNamed_("NSAppearanceNameDarkAqua" if self.live["dark"] else "NSAppearanceNameAqua")
+            AppHelper.callAfter(self.window.native.setAppearance_, look)
+            return
         if sys.platform != "win32" or not self.window:
             return
         import ctypes

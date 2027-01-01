@@ -16,4 +16,7 @@ a = Analysis([str(root / "start.py")], pathex=[str(root)], datas=datas, binaries
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="Match cut maker", console=False, icon=icon)
 col = COLLECT(exe, a.binaries, a.datas, name="Match cut maker")
 if sys.platform == "darwin":
-    BUNDLE(col, name="Match cut maker.app", icon=icon, bundle_identifier="nl.matchcutmaker.app", info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "13.0"})
+    import tomllib
+    version = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    BUNDLE(col, name="Match cut maker.app", icon=icon, bundle_identifier="nl.matchcutmaker.app", version=version,
+           info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "14.0", "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True}})

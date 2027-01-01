@@ -62,13 +62,28 @@ def decode(path: str, glow: str, k: float) -> tuple[np.ndarray, np.ndarray]:
     return cv2.cvtColor(img, cv2.COLOR_RGB2RGBA), np.ascontiguousarray(255 - dark)
 
 
+def stay_awake():
+    """Mac: geen tweede icoon in het Dock, en niet vertragen als het live beeld op de achtergrond draait."""
+    import AppKit
+    import Foundation
+    AppKit.NSApplication.sharedApplication().setActivationPolicy_(1)           # hulpprogramma zonder Dock-icoon
+    why = 0x00FFFFFF & ~(1 << 20) | 0xFF00000000                               # bezig voor de gebruiker, strakke timing
+    return Foundation.NSProcessInfo.processInfo().beginActivityWithOptions_reason_(why, "Live beeld")
+
+
 class Engine:
     def __init__(self, conn):
         import glfw
         import moderngl
         self.conn, self.glfw = conn, glfw
+        mac = sys.platform == "darwin"
+        if mac:
+            glfw.init_hint(glfw.COCOA_CHDIR_RESOURCES, False)
+            glfw.init_hint(glfw.COCOA_MENUBAR, False)
         if not glfw.init():
             raise RuntimeError("OpenGL kon niet starten.")
+        if mac:
+            self.awake = stay_awake()
         for k, v in ((glfw.VISIBLE, False), (glfw.CONTEXT_VERSION_MAJOR, 3), (glfw.CONTEXT_VERSION_MINOR, 3),
                      (glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE), (glfw.OPENGL_FORWARD_COMPAT, True), (glfw.AUTO_ICONIFY, False)):
             glfw.window_hint(k, v)

@@ -1,0 +1,31 @@
+name: Mac proef
+on:
+  push:
+    branches: [mac]
+permissions:
+  contents: write
+jobs:
+  proef:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: "0"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --break-system-packages uv || brew install uv
+      - name: bouwen
+        run: mkdir -p uit; set -o pipefail; bash bouw/mac.sh 2>&1 | tee uit/bouw.txt
+      - name: proef
+        if: always()
+        run: uv run python proef/proef.py 2>&1 | tee uit/proef.txt
+      - name: uitslag
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp -R uit/. /tmp/r/ && cd /tmp/r && git init -q -b uitslag-${{ matrix.os }} && git add -A
+          git -c user.name=proef -c user.email=proef@users.noreply.github.com commit -qm "${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:uitslag-${{ matrix.os }}
