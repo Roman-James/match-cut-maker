@@ -1,0 +1,151 @@
+
+=== info
+('26.7.3', ('', '', ''), 'arm64') arm64 Apple M1 (Virtual)
+ 7516192768
+3
+
+Match cut maker.app 889M
+Match cut maker 887M
+Match-cut-maker-Mac.dmg 405M
+(0.2 s)
+
+=== install
+ Header : 7): verified   CRC32 $B785BEF9
+verified   CRC32 $ED538C65
+/dev/disk7          	GUID_partition_scheme          	
+/dev/disk7s1        	Apple_HFS                      	/Volumes/Match cut maker
+
+[PosixPath('/Volumes/Match cut maker/Applications'), PosixPath('/Volumes/Match cut maker/Match cut maker.app')]
+CompletedProcess(args=('ditto', '/Volumes/Match cut maker/Match cut maker.app', '/tmp/proefapp/Match cut maker.app'), returncode=0, stdout='', stderr='')
+0 /tmp/proefapp/Match cut maker.app: valid on disk
+/tmp/proefapp/Match cut maker.app: satisfies its Designated Requirement
+
+gatekeeper 3 /tmp/proefapp/Match cut maker.app: rejected
+
+buiten Syphon /tmp/proefapp/Match cut maker.app/Contents/Frameworks/syphon/libs/Syphon.framework/Versions/A/Syphon
+verwijzingen naar buiten: 1
+(38.6 s)
+
+=== bench
+['CoreMLExecutionProvider', 'AzureExecutionProvider', 'CPUExecutionProvider']
+2027-01-01 20:08:03.562 python[3366:18913] 2027-01-01 20:08:03.560294 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:08:03.576 python[3366:18913] 2027-01-01 20:08:03.576767 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:08:03.581 python[3366:18913] 2027-01-01 20:08:03.581809 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:08:03.588 python[3366:18913] 2027-01-01 20:08:03.588346 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:08:03.596 python[3366:18913] 2027-01-01 20:08:03.596078 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:08:03.602 python[3366:18913] 2027-01-01 20:08:03.602308 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:08:03.622 python[3366:18913] 2027-01-01 20:08:03.622861 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:08:03.626 python[3366:18913] 2027-01-01 20:08:03.626626 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878081 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878252 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878323 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878416 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878488 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878558 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878655 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:08:03.878 python[3366:18913] 2027-01-01 20:08:03.878723 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+cpu laden 2.1 per beeld [58.55, 107.11, 65.15] anders dan cpu 0.0
+2027-01-01 20:11:56.882 python[3366:18913] 2027-01-01 20:11:56.879429 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:11:56.890 python[3366:18913] 2027-01-01 20:11:56.890226 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:11:56.901 python[3366:18913] 2027-01-01 20:11:56.901353 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:11:56.905 python[3366:18913] 2027-01-01 20:11:56.905144 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:11:56.911 python[3366:18913] 2027-01-01 20:11:56.911673 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:11:56.916 python[3366:18913] 2027-01-01 20:11:56.916522 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:11:56.926 python[3366:18913] 2027-01-01 20:11:56.926255 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:11:56.929 python[3366:18913] 2027-01-01 20:11:56.928980 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.068961 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069091 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069143 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069205 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069258 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069310 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069366 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:11:57.069 python[3366:18913] 2027-01-01 20:11:57.069415 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+coreml laden 4.7 per beeld [40.87, 94.22, 101.86] anders dan cpu 0.0
+2027-01-01 20:15:59.074 python[3366:18913] 2027-01-01 20:15:59.073414 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:15:59.082 python[3366:18913] 2027-01-01 20:15:59.082270 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:15:59.090 python[3366:18913] 2027-01-01 20:15:59.090310 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:15:59.095 python[3366:18913] 2027-01-01 20:15:59.095322 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:15:59.103 python[3366:18913] 2027-01-01 20:15:59.103125 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:15:59.109 python[3366:18913] 2027-01-01 20:15:59.109265 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:15:59.119 python[3366:18913] 2027-01-01 20:15:59.119635 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:15:59.123 python[3366:18913] 2027-01-01 20:15:59.123355 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+2027-01-01 20:15:59.289 python[3366:18913] 2027-01-01 20:15:59.289470 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:15:59.289 python[3366:18913] 2027-01-01 20:15:59.289685 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:15:59.289 python[3366:18913] 2027-01-01 20:15:59.289810 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:15:59.289 python[3366:18913] 2027-01-01 20:15:59.289964 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:15:59.290 python[3366:18913] 2027-01-01 20:15:59.290072 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:15:59.290 python[3366:18913] 2027-01-01 20:15:59.290177 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:15:59.290 python[3366:18913] 2027-01-01 20:15:59.290668 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:15:59.290 python[3366:18913] 2027-01-01 20:15:59.290781 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+2027-01-01 20:15:59.306 python[3366:18913] 2027-01-01 20:15:59.306920 [W:onnxruntime:, coreml_execution_provider.cc:141 GetCapability] CoreMLExecutionProvider::GetCapability, number of partitions supported by CoreML: 47 number of nodes in the graph: 4177 number of nodes supported by CoreML: 2925
+mlprogram Fail("[ONNXRuntimeError] : 1 : FAIL : Error compiling model: Failed to parse the model specification. Error: Unable to parse ML Program: in operation /squeeze_module/squeeze_module.0/dec_att/aspp_deforms.2/atrous_conv/Conv: Required param 'pad' is missing")
+2027-01-01 20:17:08.690 python[3366:18913] 2027-01-01 20:17:08.690554 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:17:08.697 python[3366:18913] 2027-01-01 20:17:08.697779 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:17:08.704 python[3366:18913] 2027-01-01 20:17:08.704693 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:17:08.708 python[3366:18913] 2027-01-01 20:17:08.708865 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:17:08.717 python[3366:18913] 2027-01-01 20:17:08.717307 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:17:08.723 python[3366:18913] 2027-01-01 20:17:08.723780 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:17:08.741 python[3366:18913] 2027-01-01 20:17:08.741076 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:17:08.744 python[3366:18913] 2027-01-01 20:17:08.744430 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+2027-01-01 20:17:09.019 python[3366:18913] 2027-01-01 20:17:09.019309 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0_1/Sub'
+2027-01-01 20:17:09.019 python[3366:18913] 2027-01-01 20:17:09.019576 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1_1/Sub'
+2027-01-01 20:17:09.019 python[3366:18913] 2027-01-01 20:17:09.019645 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2_1/Sub'
+2027-01-01 20:17:09.019 python[3366:18913] 2027-01-01 20:17:09.019735 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.0/Sub'
+2027-01-01 20:17:09.019 python[3366:18913] 2027-01-01 20:17:09.019804 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.1/Sub'
+2027-01-01 20:17:09.020 python[3366:18913] 2027-01-01 20:17:09.020060 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.2/Sub'
+2027-01-01 20:17:09.020 python[3366:18913] 2027-01-01 20:17:09.020159 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3_1/Sub'
+2027-01-01 20:17:09.020 python[3366:18913] 2027-01-01 20:17:09.020208 [W:onnxruntime:, constant_folding.cc:589 ApplyImpl] Could not find a CPU kernel and hence can't constant fold Sub node '/bb/layers.3/Sub'
+2027-01-01 20:17:09.033 python[3366:18913] 2027-01-01 20:17:09.033725 [W:onnxruntime:, coreml_execution_provider.cc:141 GetCapability] CoreMLExecutionProvider::GetCapability, number of partitions supported by CoreML: 47 number of nodes in the graph: 4177 number of nodes supported by CoreML: 2925
+mlprogram-gpu Fail("[ONNXRuntimeError] : 1 : FAIL : Error compiling model: Failed to parse the model specification. Error: Unable to parse ML Program: in operation /squeeze_module/squeeze_module.0/dec_att/aspp_deforms.2/atrous_conv/Conv: Required param 'pad' is missing")
+(601.6 s)
+
+=== run
+gestart na 3.8 True
+Traceback (most recent call last):
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/proef/proef.py", line 10, in step
+    try: f()
+         ^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/proef/proef.py", line 86, in run
+    g.wait_for_function("items.items.length>10&&!items.pending&&seq.list.length>2", timeout=600000); print("bekeken na", round(time.time() - t, 1), "snelheid", list((H / ".matchcutmaker").glob("*.json")) and [f.read_text() for f in (H / ".matchcutmaker").glob("*.json")])
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 21502, in wait_for_function
+    self._sync(
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/page.py", line 1611, in wait_for_function
+    return await self._main_frame.wait_for_function(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/frame.py", line 1197, in wait_for_function
+    result = await self._channel.waitForFunction(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py", line 394, in finish
+    raise e from None
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/runner/work/match-cut-maker/match-cut-maker/.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.Error: Page.wait_for_function: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: default-src 'self'".
+
+    at eval (<anonymous>)
+    at predicate (eval at evaluate (:377:30), <anonymous>:4:60)
+    at next (eval at evaluate (:377:30), <anonymous>:29:33)
+(12.4 s)
+
+=== window
+CompletedProcess(args=('open', '-n', '/tmp/proefapp/Match cut maker.app', '--args', '/tmp/map'), returncode=0, stdout='', stderr='')
+CompletedProcess(args=('screencapture', '-x', '/Users/runner/work/match-cut-maker/match-cut-maker/uit/venster.png'), returncode=0, stdout='', stderr='')
+17241  11.4  57472 /tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker --zonder-venster /tmp/map
+17250   0.0   7248 /private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker -B -S -I -c from multiprocessing.resource_tracke
+17336  34.9 1663904 /private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker /tmp/map
+17406   0.0   7232 /private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker -B -S -I -c from multiprocessing.resource_tracke
+['"Match cut maker" ASN:0x0-0x39039: (in front) \n    bundleID="nl.matchcutmaker.app"\n    bundle path="/private/tmp/proefapp/Match cut maker.app"\n    executable path="/private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker"\n    pid = 17336 type="Foreground"', '"Match cut maker Networking" ASN:0x0-0x3b03b: \n    bundleID="com.apple.WebKit.Networking"\n    bundle path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc"\n    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking"\n    pid = 17426 !cgsConnection !signalled type="UIElement"', '"Match cut maker Web Content" ASN:0x0-0x3c03c: \n    bundleID="com.apple.WebKit.WebContent"\n    bundle path=[ NULL ] \n    executable path="com.apple.WebKit.WebContent"\n    pid = 17427 !cgsConnection !signalled type="UIElement"', '"Match cut maker Networking" ASN:0x0-0x3b03b: \n    checkin time = 85 seconds ago, 2027/01/01 20:18:18 ( 1 minutes, 24.9802 seconds ago )\n29) "GamePolicyAgent" ASN:0x0-0x3d03d: \n    bundleID=[ NULL ] \n    bundle path="/usr/libexec/GamePolicyAgent"\n    executable path="/usr/libexec/GamePolicyAgent"\n    pid = 17561 type="BackgroundOnly"']
+CompletedProcess(args=('osascript', '-e', 'tell application id "nl.matchcutmaker.app" to quit'), returncode=0, stdout='', stderr='')
+nog over ['17241  30.9 1974736 /tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker --zonder-venster /tmp/map', '17250   0.0   7264 /private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker -B -S -I -c from multiprocessing.resource_tracke']
+(97.2 s)
