@@ -1,0 +1,83 @@
+
+=== info
+('15.8.3', ('', '', ''), 'x86_64') x86_64 Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz
+ 15032385536
+4
+
+Match cut maker.app 890M
+Match-cut-maker-Mac-Intel.dmg 407M
+Match cut maker 889M
+(0.3 s)
+
+=== install
+ Header : 7): verified   CRC32 $5BDD510A
+verified   CRC32 $2667ACE9
+/dev/disk2          	GUID_partition_scheme          	
+/dev/disk2s1        	Apple_HFS                      	/Volumes/Match cut maker
+
+[PosixPath('/Volumes/Match cut maker/Applications'), PosixPath('/Volumes/Match cut maker/Match cut maker.app')]
+CompletedProcess(args=('ditto', '/Volumes/Match cut maker/Match cut maker.app', '/tmp/proefapp/Match cut maker.app'), returncode=0, stdout='', stderr='')
+0 /tmp/proefapp/Match cut maker.app: valid on disk
+/tmp/proefapp/Match cut maker.app: satisfies its Designated Requirement
+
+gatekeeper 3 /tmp/proefapp/Match cut maker.app: rejected
+
+verwijzingen naar buiten: 0
+(91.0 s)
+
+=== bench
+vision per beeld [8.29, 1.29, 0.85, 0.84, 0.89, 0.81, 0.7, 0.66, 0.73, 0.68, 0.66, 0.66, 0.78, 0.99, 0.7, 0.62, 0.7, 0.81, 0.77, 0.7, 0.66, 0.77, 0.72, 0.86, 0.67, 0.99, 0.82, 0.9, 0.67, 0.83, 0.69, 0.59, 0.6, 0.6, 0.58, 0.61, 0.66] (1024, 1024) float32 0.99999994
+(66.3 s)
+
+=== run
+gestart na 1.9 True
+bekeken na 33.2 snelheid ['{"photo": 0.638}']
+[[['basketball_ball_0274fd.jpg', 'klaar', True, None], ['basketball_ball_07b7b0.jpg', 'klaar', True, None], ['basketball_ball_18af89.jpg', 'klaar', True, None], ['coffee_cup_top_view_3543a5.jpg', 'klaar', True, None], ['coffee_cup_top_view_4b213c.jpg', 'klaar', True, None], ['coffee_cup_top_view_85be75.jpg', 'klaar', True, None], ['coffee_cup_top_view_8dfe8e.jpg', 'klaar', True, None], ['coffee_cup_top_view_d32bf2.jpg', 'klaar', True, None], ['coffee_cup_top_view_d5a759.jpg', 'klaar', True, None], ['coffee_cup_top_view_fdd23a.jpg', 'klaar', True, None], ['coin_macro_7437eb.jpg', 'klaar', True, None], ['ferris_wheel_399fa2.jpg', 'klaar', True, None], ['full_moon_079d22.jpg', 'klaar', True, None], ['full_moon_1257d7.jpg', 'klaar', True, None], ['full_moon_6bf68e.jpg', 'klaar', False, None], ['full_moon_cd3e63.jpg', 'klaar', False, None], ['full_moon_d11613.jpg', 'klaar', True, None], ['full_moon_f40b3a.jpg', 'klaar', False, None], ['orange_fruit_slice_3fc115.jpg', 'klaar', True, None], ['orange_fruit_slice_4b1b28.jpg', 'klaar', True, None], ['orange_fruit_slice_c44fd7.jpg', 'klaar', True, None], ['orange_fruit_slice_e4966d.jpg', 'klaar', True, None], ['plate_food_top_view_083556.jpg', 'klaar', True, None], ['plate_food_top_view_2f4aa3.jpg', 'klaar', True, None], ['plate_food_top_view_31e291.jpg', 'klaar', True, None], ['plate_food_top_view_361762.jpg', 'klaar', True, None], ['plate_food_top_view_4f065d.jpg', 'klaar', True, None], ['plate_food_top_view_ad60ee.jpg', 'klaar', True, None], ['plate_food_top_view_d4b6fb.jpg', 'klaar', True, None], ['plate_food_top_view_d94e94.jpg', 'klaar', True, None], ['sony.ARW', 'klaar', True, 'tekst'], ['sunflower_8fc86c.jpg', 'klaar', True, None], ['sunflower_954525.jpg', 'klaar', True, None], ['sunflower_a92933.jpg', 'klaar', False, None], ['sunflower_bc0911.jpg', 'klaar', True, None], ['wall_clock_5194ff.jpg', 'klaar', True, None], ['wall_clock_6e9198.jpg', 'klaar', True, None], ['wall_clock_cdfede.jpg', 'klaar', True, None]], {'dubbel': 0, 'klein': 0, 'fout': 0}, [['rond', 23]], 'en', True, 'Full screen']
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET /web_basketball_ball_07b7b0.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET /web_basketball_ball_0274fd.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET /web_basketball_ball_18af89.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET /web_coffee_cup_top_view_3543a5.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET /web_coffee_cup_top_view_4b213c.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:53] "GET /web_coffee_cup_top_view_85be75.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:54] "GET /web_basketball_ball_0274fd.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:54] "GET /web_coffee_cup_top_view_3543a5.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:54] "GET /web_basketball_ball_07b7b0.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:54] "GET /web_coffee_cup_top_view_4b213c.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:54] "GET /web_coffee_cup_top_view_85be75.jpg HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 20:35:54] "GET /web_basketball_ball_18af89.jpg HTTP/1.1" 200 -
+website [None, None, {'key': '848111727084', 'name': 'http://127.0.0.1:49258/', 'web': True, 'text': None, 'measuring': False, 'total': 6, 'take': 6, 'known': 5, 'present': 0, 'bytes': 0, 'away': 0, 'failed': 0, 'seconds': 0.6562799604999782, 'samples': 6}]
+afgesloten 0 0.1
+(57.6 s)
+
+=== live
+gestart na 1.4 True
+bekeken na 25.2 snelheid ['{"photo": 0.5583}']
+[[['basketball_ball_0274fd.jpg', 'klaar', True, None], ['basketball_ball_07b7b0.jpg', 'klaar', True, None], ['basketball_ball_18af89.jpg', 'klaar', True, None], ['coffee_cup_top_view_3543a5.jpg', 'klaar', True, None], ['coffee_cup_top_view_4b213c.jpg', 'klaar', True, None], ['coffee_cup_top_view_85be75.jpg', 'klaar', True, None], ['coffee_cup_top_view_8dfe8e.jpg', 'klaar', True, None], ['coffee_cup_top_view_d32bf2.jpg', 'klaar', True, None], ['coffee_cup_top_view_d5a759.jpg', 'klaar', True, None], ['coffee_cup_top_view_fdd23a.jpg', 'klaar', True, None], ['coin_macro_7437eb.jpg', 'klaar', True, None], ['ferris_wheel_399fa2.jpg', 'klaar', True, None], ['full_moon_079d22.jpg', 'klaar', True, None], ['full_moon_1257d7.jpg', 'klaar', True, None], ['full_moon_6bf68e.jpg', 'klaar', False, None], ['full_moon_cd3e63.jpg', 'klaar', False, None], ['full_moon_d11613.jpg', 'klaar', True, None], ['full_moon_f40b3a.jpg', 'klaar', False, None], ['orange_fruit_slice_3fc115.jpg', 'klaar', True, None], ['orange_fruit_slice_4b1b28.jpg', 'klaar', True, None], ['orange_fruit_slice_c44fd7.jpg', 'klaar', True, None], ['orange_fruit_slice_e4966d.jpg', 'klaar', True, None], ['plate_food_top_view_083556.jpg', 'klaar', True, None], ['plate_food_top_view_2f4aa3.jpg', 'klaar', True, None], ['plate_food_top_view_31e291.jpg', 'klaar', True, None], ['plate_food_top_view_361762.jpg', 'klaar', True, None], ['plate_food_top_view_4f065d.jpg', 'klaar', True, None], ['plate_food_top_view_ad60ee.jpg', 'klaar', True, None], ['plate_food_top_view_d4b6fb.jpg', 'klaar', True, None], ['plate_food_top_view_d94e94.jpg', 'klaar', True, None], ['sony.ARW', 'klaar', True, 'tekst'], ['sunflower_8fc86c.jpg', 'klaar', True, None], ['sunflower_954525.jpg', 'klaar', True, None], ['sunflower_a92933.jpg', 'klaar', False, None], ['sunflower_bc0911.jpg', 'klaar', True, None], ['wall_clock_5194ff.jpg', 'klaar', True, None], ['wall_clock_6e9198.jpg', 'klaar', True, None], ['wall_clock_cdfede.jpg', 'klaar', True, None]], {'dubbel': 0, 'klein': 0, 'fout': 0}, [['rond', 23]], 'en', True, 'Full screen']
+stats ['{"kind":"stats","data":{"late":64,"work_ms":346.3,"loaded":18,"mb":74,"lost":0}}', '{"kind":"stats","data":{"late":65,"work_ms":357.2,"loaded":23,"mb":90,"lost":0}}', '{"kind":"stats","data":{"late":74,"work_ms":342.6,"loaded":23,"mb":90,"lost":0}}', '{"kind":"stats","data":{"late":52,"work_ms":338.9,"loaded":23,"mb":90,"lost":0}}'] [None, True, None, 23]
+SYPHON servers [('MatchCut', 'python')]
+beelden in 4 s 53 1440 1080
+copy_mtl_texture_to_bytes ()
+ Traceback (most recent call last):
+  File "<string>", line 19, in <module>
+IndexError: too many indices for array: array is 0-dimensional, but 1 were indexed
+
+opnemen [True, None] ['{"kind":"stats","data":{"late":66,"work_ms":414.1,"loaded":23,"mb":90,"lost":0}}', '{"kind":"stats","data":{"late":44,"work_ms":613.7,"loaded":23,"mb":90,"lost":0}}']
+/tmp/home/Movies/Match cut maker/matchcut_2027-01-01_20-36-45.mp4 None
+e: 2782 kb/s
+  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1440x1080, 2775 kb/s, 60 fps, 60 tbr, 15360 tbn (default)
+  Stream #0:0(und): Video: wrapped_avframe, yuv420p(tv, bt709, progressive), 1440x1080, q=2-31, 200 kb/s, 60 fps, 60 tbn (default)
+frame=  288 fps=0.0 q=-0.0 size=N/A time=00:00:04.83 bitrate=N/A speed=8.25x elapsed=0:00:00.58    
+frame=  499 fps=0.0 q=-0.0 Lsize=N/A time=00:00:08.31 bitrate=N/A speed= 9.9x elapsed=0:00:00.84    
+afgesloten 0 0.7
+(64.2 s)
+
+=== window
+CompletedProcess(args=('open', '-n', '/tmp/proefapp/Match cut maker.app', '--args', '/tmp/map'), returncode=0, stdout='', stderr='')
+CompletedProcess(args=('screencapture', '-x', '/Users/runner/work/match-cut-maker/match-cut-maker/uit/venster.png'), returncode=0, stdout='', stderr='')
+16064   0.0 653000 /private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker /tmp/map
+16072   0.0  27432 /private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker -B -S -I -c from multiprocessing.resource_tracke
+['"Match cut maker" ASN:0x0-0x37037: (in front) \n    bundleID="nl.matchcutmaker.app"\n    bundle path="/private/tmp/proefapp/Match cut maker.app"\n    executable path="/private/tmp/proefapp/Match cut maker.app/Contents/MacOS/Match cut maker"\n    pid = 16064 type="Foreground"', '"Match cut maker Networking" ASN:0x0-0x38038: \n    bundleID="com.apple.WebKit.Networking"\n    bundle path="/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc"\n    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking"\n    pid = 16145 !cgsConnection !signalled type="UIElement"', '"Match cut maker Graphics and Media" ASN:0x0-0x39039: \n    bundleID="com.apple.WebKit.GPU"\n    bundle path="/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc"\n    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU"\n    pid = 16144 !cgsConnection !signalled type="UIElement"', '"Match cut maker Web Content" ASN:0x0-0x3a03a: \n    bundleID="com.apple.WebKit.WebContent"\n    bundle path="/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc"\n    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent"\n    pid = 16164 !cgsConnection !signalled type="UIElement"']
+CompletedProcess(args=('osascript', '-e', 'tell application id "nl.matchcutmaker.app" to quit'), returncode=0, stdout='', stderr='')
+nog over []
+(85.3 s)

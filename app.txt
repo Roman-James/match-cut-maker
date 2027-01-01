@@ -1,0 +1,9 @@
+glfw/__init__.py:921: GLFWError: (65545) b'NSGL: Failed to find a suitable pixel format'
+  warnings.warn(message, GLFWError)
+Traceback (most recent call last):
+  File "matchcut/engine.py", line 471, in run
+    Engine(conn).loop()
+    ^^^^^^^^^^^^
+  File "matchcut/engine.py", line 92, in __init__
+    raise RuntimeError("OpenGL 3.3 is niet beschikbaar op deze computer.")
+RuntimeError: OpenGL 3.3 is niet beschikbaar op deze computer.
