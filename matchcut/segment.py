@@ -1,4 +1,4 @@
-"""Hoofdvorm van een beeld vinden: eerst met BiRefNet, anders met de grote vlakken."""
+"""Hoofdvorm van een beeld vinden: met BiRefNet of op de Mac met Vision van Apple, anders met de grote vlakken."""
 from __future__ import annotations
 
 import sys
@@ -34,6 +34,56 @@ class Segmenter:
         x = ((x.astype(np.float32) / 255 - MEAN) / STD).transpose(2, 0, 1)[None]
         y = self.session.run(None, {self.input: x})[-1][0, 0]
         return 1 / (1 + np.exp(-np.clip(y.astype(np.float32), -30, 30)))
+
+
+class VisionSegmenter:
+    """Hetzelfde op de Mac, met de onderwerpherkenning die in macOS zit. Die is daar veel sneller dan BiRefNet."""
+    provider = "Vision"
+
+    def __init__(self):
+        import Quartz
+        import Vision
+        self.quartz, self.vision = Quartz, Vision
+
+    def __call__(self, rgb: np.ndarray) -> np.ndarray:
+        import objc
+        with objc.autorelease_pool():
+            return self._mask(np.dstack([rgb, np.full(rgb.shape[:2], 255, np.uint8)]))
+
+    def _mask(self, rgba):
+        q, v = self.quartz, self.vision
+        h, w = rgba.shape[:2]
+        data = q.CGDataProviderCreateWithCFData(rgba.tobytes())
+        img = q.CGImageCreate(w, h, 8, 32, w * 4, q.CGColorSpaceCreateDeviceRGB(), q.kCGImageAlphaNoneSkipLast, data, None, False, q.kCGRenderingIntentDefault)
+        job = v.VNGenerateForegroundInstanceMaskRequest.alloc().init()
+        handler = v.VNImageRequestHandler.alloc().initWithCGImage_options_(img, {})
+        ok, error = handler.performRequests_error_([job], None)
+        if not ok:
+            raise RuntimeError(str(error))
+        found = job.results()
+        if not found:
+            return np.zeros((h, w), np.float32)
+        buf, error = found[0].generateScaledMaskForImageForInstances_fromRequestHandler_error_(found[0].allInstances(), handler, None)
+        if buf is None:
+            raise RuntimeError(str(error))
+        q.CVPixelBufferLockBaseAddress(buf, 1)
+        try:
+            H, W, row = q.CVPixelBufferGetHeight(buf), q.CVPixelBufferGetWidth(buf), q.CVPixelBufferGetBytesPerRow(buf)
+            raw = q.CVPixelBufferGetBaseAddress(buf).as_buffer(H * row)
+            return np.frombuffer(raw, np.float32).reshape(H, row // 4)[:, :W].copy()
+        finally:
+            q.CVPixelBufferUnlockBaseAddress(buf, 1)
+
+
+def open_segmenter(model: Path):
+    if sys.platform == "darwin":
+        try:
+            s = VisionSegmenter()
+            s(np.zeros((256, 256, 3), np.uint8))          # meteen proberen: werkt het hier niet, dan BiRefNet
+            return s
+        except Exception as e:
+            print("Vision werkt hier niet:", e, file=sys.stderr)
+    return Segmenter(model)
 
 
 def main_blob(mask: np.ndarray) -> np.ndarray:

@@ -227,7 +227,7 @@ class Library:
             if not self.tried:
                 self.tried = True
                 try:
-                    self.segmenter = segment.Segmenter(self.model)
+                    self.segmenter = segment.open_segmenter(self.model)
                     self.provider = self.segmenter.provider
                 except Exception as e:
                     self.provider = f"geen model: {e}"

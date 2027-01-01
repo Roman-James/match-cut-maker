@@ -31,20 +31,13 @@ def install():
     print("verwijzingen naar buiten:", bad)
 
 def bench():
-    import numpy as np, onnxruntime as ort
+    import cv2, numpy as np
     from matchcut import images, segment
-    M = str(R / "models/birefnet_lite_fp16.onnx"); im = images.read_rgb(F / "full_moon_f40b3a.jpg")
-    import cv2
-    x = ((cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA).astype(np.float32) / 255 - segment.MEAN) / segment.STD).transpose(2, 0, 1)[None]; ref = None
-    print(ort.get_available_providers())
-    for name, prov in (("cpu", ["CPUExecutionProvider"]), ("coreml", ["CoreMLExecutionProvider", "CPUExecutionProvider"]),
-                       ("mlprogram", [("CoreMLExecutionProvider", {"ModelFormat": "MLProgram"}), "CPUExecutionProvider"]),
-                       ("mlprogram-gpu", [("CoreMLExecutionProvider", {"ModelFormat": "MLProgram", "MLComputeUnits": "CPUAndGPU"}), "CPUExecutionProvider"])):
-        try:
-            t = time.time(); s = ort.InferenceSession(M, providers=prov); t1 = time.time(); ts = []
-            for _ in range(3): a = time.time(); y = s.run(None, {s.get_inputs()[0].name: x})[-1][0, 0].astype(np.float32); ts.append(round(time.time() - a, 2))
-            y = y > 0; ref = y if ref is None else ref; print(name, "laden", round(t1 - t, 1), "per beeld", ts, "anders dan cpu", round(float((y != ref).mean()), 5), flush=True)
-        except Exception as e: print(name, repr(e)[:400], flush=True)
+    D = U / "vision"; D.mkdir(exist_ok=True); v = segment.VisionSegmenter(); ts = []
+    for f in sorted(F.glob("*.jpg")):
+        im = images.read_rgb(f); net = cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA); t = time.time(); m = v(net); ts.append(round(time.time() - t, 2)); m2 = v(images.fit(im, 1024))
+        cv2.imwrite(str(D / (f.stem + "_a.png")), (cv2.resize(m, (256, 256)) * 255).astype(np.uint8)); cv2.imwrite(str(D / (f.stem + "_b.png")), (cv2.resize(m2, (256, 256)) * 255).astype(np.uint8))
+    print("vision per beeld", ts, m.shape, m.dtype, m.max())
 
 def server():
     W = Path("/tmp/www"); shutil.rmtree(W, ignore_errors=True); W.mkdir(); P = sorted(F.glob("*.jpg"))[:6]
@@ -73,27 +66,34 @@ import syphon.utils.numpy as u
 f=next(getattr(u,k) for k in dir(u) if 'mtl_texture_to' in k or 'texture_to_image' in k or ('copy' in k and 'to_image' in k)); a=np.asarray(f(img)); print(f.__name__,a.shape); Image.fromarray(a[...,:3]).resize((720,540)).save(sys.argv[1])
 '''
 
-def run():
+def run(live=False):
     from playwright.sync_api import sync_playwright
     H = Path("/tmp/home"); shutil.rmtree(H, ignore_errors=True); H.mkdir(); env = {"HOME": str(H), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": "/tmp"}
+    cmd = [str(EXE)]
+    if live: env["PYTHONPATH"] = str(R / "proef/soft"); cmd = [sys.executable, str(R / "start.py")]; n = "bron"
+    else: n = "app"
     sh("curl", "-sL", "-m", "120", "-o", "/tmp/sony.ARW", "http://www.rawsamples.ch/raws/sony/RAW_SONY_ILCE-7M2.ARW"); M = Path("/tmp/map"); shutil.rmtree(M, ignore_errors=True); shutil.copytree(F, M); shutil.copy("/tmp/sony.ARW", M)
-    log = open(U / "app.txt", "w"); t = time.time(); p = subprocess.Popen([str(EXE), "--zonder-venster", str(M)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, env=env)
+    log = open(U / f"{n}.txt", "w"); t = time.time(); p = subprocess.Popen([*cmd, "--zonder-venster", str(M)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, env=env, cwd=str(R))
     url = p.stdout.readline().strip(); print("gestart na", round(time.time() - t, 1), bool(url))
     with sync_playwright() as pw:
-        b = pw.chromium.launch(); g = b.new_page(viewport={"width": 1400, "height": 900}); SS = []
+        b = pw.chromium.launch(); g = b.new_page(viewport={"width": 1400, "height": 900}, bypass_csp=True); SS = []
         g.on("websocket", lambda w: w.on("framereceived", lambda d: SS.append(d) if isinstance(d, str) and "stats" in d[:40] else None)); g.on("pageerror", lambda e: print("JS", e))
         g.goto(url); g.wait_for_function("live.lang"); t = time.time()
         g.wait_for_function("items.items.length>10&&!items.pending&&seq.list.length>2", timeout=600000); print("bekeken na", round(time.time() - t, 1), "snelheid", list((H / ".matchcutmaker").glob("*.json")) and [f.read_text() for f in (H / ".matchcutmaker").glob("*.json")])
-        print(g.evaluate("[items.items.map(i=>[i[1],i[3],i[5],i[6]]),items.skipped,items.groups.map(x=>[x.word,x.ids.length]),live.lang,live.mac,document.getElementById('full').textContent]")); g.screenshot(path=U / "beelden.png")
-        g.evaluate("send('mirror',true);send('all',true)"); g.wait_for_timeout(2500); g.keyboard.press("2"); g.evaluate("dim.value=60;dim.oninput();tempo.value=6;tempo.oninput();send('share',true);send('play',true)"); g.wait_for_timeout(6000)
-        print("stats", SS[-4:], g.evaluate("[live.fatal,live.share,live.share_error,seq.list.length]")); g.screenshot(path=U / "live.png")
-        r = sh(sys.executable, "-c", SYPHON, str(U / "syphon.png"), timeout=60); print("SYPHON", r.stdout, r.stderr[-900:])
-        g.evaluate("send('record',true)"); g.wait_for_timeout(9000); print("opnemen", g.evaluate("[live.recording,live.record_error]"), SS[-2:]); g.evaluate("send('record',false)"); g.wait_for_function("live.saved||live.record_error", timeout=60000); f = g.evaluate("live.saved"); print(f, g.evaluate("live.record_error"))
-        import imageio_ffmpeg
-        r = sh(imageio_ffmpeg.get_ffmpeg_exe(), "-i", f, "-f", "null", "-"); print("\n".join(l for l in r.stderr.splitlines() if "Video:" in l or "frame=" in l or "Duration" in l)[-500:]); sh(imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-ss", "3", "-i", f, "-frames:v", "1", str(U / "video.png"))
-        g.keyboard.press("1"); g.evaluate(f"send('web','http://127.0.0.1:{server()}/')"); g.wait_for_function("live.web_error||(pv&&!pv.text&&!pv.measuring)", timeout=120000); print("website", g.evaluate("[live.web_error,pv&&pv.found,pv]")); g.screenshot(path=U / "website.png")
+        print(g.evaluate("[items.items.map(i=>[i[1],i[3],i[5],i[6]]),items.skipped,items.groups.map(x=>[x.word,x.ids.length]),live.lang,live.mac,document.getElementById('full').textContent]")); g.screenshot(path=U / f"beelden-{n}.png")
+        if live:
+            g.evaluate("send('mirror',true);send('all',true)"); g.wait_for_timeout(2500); g.keyboard.press("2"); g.evaluate("dim.value=60;dim.oninput();tempo.value=6;tempo.oninput();send('share',true);send('play',true)"); g.wait_for_timeout(6000)
+            print("stats", SS[-4:], g.evaluate("[live.fatal,live.share,live.share_error,seq.list.length]")); g.screenshot(path=U / "live.png")
+            r = sh(sys.executable, "-c", SYPHON, str(U / "syphon.png"), timeout=60); print("SYPHON", r.stdout, r.stderr[-900:])
+            g.evaluate("send('record',true)"); g.wait_for_timeout(9000); print("opnemen", g.evaluate("[live.recording,live.record_error]"), SS[-2:]); g.evaluate("send('record',false)"); g.wait_for_function("live.saved||live.record_error", timeout=60000); f = g.evaluate("live.saved"); print(f, g.evaluate("live.record_error"))
+            import imageio_ffmpeg
+            r = sh(imageio_ffmpeg.get_ffmpeg_exe(), "-i", f, "-f", "null", "-"); print("\n".join(l for l in r.stderr.splitlines() if "Video:" in l or "frame=" in l or "Duration" in l)[-500:]); sh(imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-ss", "3", "-i", f, "-frames:v", "1", str(U / "video.png"))
+        else:
+            g.keyboard.press("1"); g.evaluate(f"send('web','http://127.0.0.1:{server()}/')"); g.wait_for_function("live.web_error||(pv&&!pv.text&&!pv.measuring)", timeout=120000); print("website", g.evaluate("[live.web_error,pv&&pv.found,pv]")); g.screenshot(path=U / "website.png")
         b.close()
     t = time.time(); p.stdin.close(); print("afgesloten", p.wait(40), round(time.time() - t, 1))
+
+def live(): run(True)
 
 def window():
     M = Path("/tmp/map"); print(sh("open", "-n", str(APP), "--args", str(M))); time.sleep(75)
@@ -101,4 +101,4 @@ def window():
     print(re.findall(r'"[^"]*[Mm]atch[^"]*"[^\n]*(?:\n[^\n]*){0,6}type="[A-Za-z]+"', sh("lsappinfo", "list").stdout))
     print(sh("osascript", "-e", 'tell application id "nl.matchcutmaker.app" to quit')); time.sleep(8); print("nog over", ps())
     for f in (Path.home() / "Library/Logs/DiagnosticReports").glob("*atch*"): print(f.name); shutil.copy(f, U)
-for f in (info, install, bench, run, window): step(f)
+for f in (info, install, bench, run, live, window): step(f)
