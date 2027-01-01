@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PLAYWRIGHT_BROWSERS_PATH=0          # de browser voor websites komt in het pakket zelf, en dus mee in de app
+export UV_PYTHON_PREFERENCE=only-managed    # niet de Python van Homebrew, die werkt alleen op deze macOS
 uv sync --locked
 uv run python tools/haal_model.py
 uv run playwright install --only-shell chromium
