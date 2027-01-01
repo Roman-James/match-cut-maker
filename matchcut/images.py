@@ -8,6 +8,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
+from . import raw
+
 try:
     from pi_heif import register_heif_opener
     register_heif_opener()
@@ -15,11 +17,13 @@ except ImportError:
     pass
 
 Image.MAX_IMAGE_PIXELS = 200_000_000
-EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".heic", ".heif", ".avif"}
+EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".heic", ".heif", ".avif"} | raw.EXTENSIONS
 
 
 def read_rgb(source: Path | bytes) -> np.ndarray:
     """Geeft een RGB-beeld (h, w, 3). Gooit een fout als het bestand geen leesbaar beeld is."""
+    if isinstance(source, (str, Path)) and Path(source).suffix.lower() in raw.EXTENSIONS:
+        return raw.read_raw(Path(source))
     data = source if isinstance(source, bytes) else Path(source).read_bytes()
     if data[:2] == b"\xff\xd8":  # JPEG: OpenCV is sneller en past de EXIF-draaiing zelf toe
         img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)

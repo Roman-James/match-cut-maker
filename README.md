@@ -38,6 +38,8 @@ Does it work, or not? Let me know under [Issues](https://github.com/Roman-James/
 
 Drag a folder into the window or paste a link to a website. You first see a preview with a few images, how many there are and how long it will take on your computer. You can also choose to use fewer images.
 
+Sony RAW photos (.ARW) work too, just like normal photos.
+
 ![The preview window, with sample photos, the number of images and the expected time](docs/preview-en.png)
 
 The app finds the main shape in every image and puts images with the same shape together. You decide which shapes go in. **How alike must shapes be** sets how strict the app is. Images that match poorly are at the bottom and are off by default.
@@ -97,6 +99,7 @@ The code comments are in Dutch.
 | --- | --- |
 | `matchcut/segment.py` | find the main shape (BiRefNet lite, otherwise large areas) |
 | `matchcut/kinds.py` | recognise screenshots, text, memes, blurry and dark photos (CLIP) |
+| `matchcut/raw.py` | read Sony RAW photos |
 | `matchcut/shapes.py` | compare, group, align and order shapes |
 | `matchcut/preview.py` | preview with the expected time |
 | `matchcut/library.py` | read and analyse images and keep the results |

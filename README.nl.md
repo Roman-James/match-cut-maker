@@ -38,6 +38,8 @@ Werkt het wel of juist niet? Laat het weten bij [Issues](https://github.com/Roma
 
 Sleep een map in het venster of plak een link van een website. Je ziet eerst een voorbeeld met een paar beelden, hoeveel het er zijn en hoelang het op jouw computer duurt. Je kunt ook minder beelden kiezen.
 
+Sony RAW-foto's (.ARW) werken ook, net als gewone foto's.
+
 ![Het voorbeeldvenster, met voorbeeldfoto's, het aantal beelden en de verwachte duur](docs/preview-nl.png)
 
 De app zoekt in elk beeld de hoofdvorm en zet beelden met dezelfde vorm bij elkaar. Per shape kies je of hij meedoet. Met **Hoe gelijk moet de vorm zijn** bepaal je hoe streng de app is. Wat niet goed past, staat onderaan en gaat vanzelf uit.
@@ -95,6 +97,7 @@ uv run python -m pytest
 | --- | --- |
 | `matchcut/segment.py` | hoofdvorm vinden (BiRefNet lite, anders grote vlakken) |
 | `matchcut/kinds.py` | screenshots, tekst, memes, wazige en donkere foto's herkennen (CLIP) |
+| `matchcut/raw.py` | Sony RAW-foto's lezen |
 | `matchcut/shapes.py` | vormen vergelijken, groeperen, uitlijnen en op volgorde zetten |
 | `matchcut/preview.py` | voorbeeld met de verwachte duur |
 | `matchcut/library.py` | inlezen, analyseren en resultaten bewaren |
